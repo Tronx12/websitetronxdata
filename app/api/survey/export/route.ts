@@ -835,30 +835,29 @@ export async function GET(req: NextRequest) {
       )
     );
 
-    const totalSurveyRecords =
-      await SurveyData.countDocuments({});
+    let items: any[];
+    try {
+      items = await SurveyData.find(filter)
+        .select("-rawPaste -__v")
+        .sort({ createdAt: -1 })
+        .allowDiskUse(true)
+        .lean()
+        .exec();
+    } catch (sortErr: any) {
+      const isSortMemoryError =
+        sortErr?.code === 292 ||
+        /Sort exceeded memory limit/i.test(String(sortErr?.message || ""));
+      if (!isSortMemoryError) throw sortErr;
 
-    const totalMatchingRecords =
-      await SurveyData.countDocuments(
-        filter
+      items = await SurveyData.find(filter)
+        .select("-rawPaste -__v")
+        .lean()
+        .exec();
+      items.sort(
+        (a: any, b: any) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
-
-    console.log(
-      "TOTAL SURVEY RECORDS:",
-      totalSurveyRecords
-    );
-
-    console.log(
-      "TOTAL MATCHING RECORDS:",
-      totalMatchingRecords
-    );
-
-    const items =
-      await SurveyData.find(filter)
-        .sort({
-          createdAt: -1,
-        })
-        .lean();
+    }
 
     console.log(
       "ACTUAL ITEMS FETCHED:",
@@ -1030,35 +1029,27 @@ export async function GET(req: NextRequest) {
             ""
           );
 
-    const findDynamicValue =
-      (
-        data: Record<string, any>,
-        possibleNames: string[]
-      ): any => {
-        const wanted =
-          possibleNames.map(
-            normalizeFieldName
-          );
-
-        for (
-          const [
-            key,
-            value,
-          ] of Object.entries(data)
-        ) {
-          if (
-            wanted.includes(
-              normalizeFieldName(
-                key
-              )
-            )
-          ) {
-            return value;
-          }
+    const findDynamicValue = (
+      data: Record<string, any>,
+      possibleNames: string[]
+    ): any => {
+      // Fast O(1) exact match first
+      for (const name of possibleNames) {
+        const val = data[name];
+        if (val !== undefined && val !== null && String(val).trim() !== "") {
+          return val;
         }
+      }
 
-        return null;
-      };
+      const wanted = possibleNames.map(normalizeFieldName);
+      for (const [key, value] of Object.entries(data)) {
+        if (wanted.includes(normalizeFieldName(key))) {
+          return value;
+        }
+      }
+
+      return null;
+    };
 
     const firstNonEmpty =
       (...values: any[]) => {
@@ -1179,20 +1170,28 @@ export async function GET(req: NextRequest) {
         "Survey Data"
       );
 
-    ws.columns =
-      columns.map(
-        (header) => ({
-          header,
-          key: header,
-          width: 18,
-        })
-      );
+    const colMaxLengths = columns.map((header) => header.length);
+
+    ws.columns = columns.map((header) => ({
+      header,
+      key: header,
+      width: 18,
+      style: {
+        alignment: {
+          vertical: "middle" as const,
+          wrapText: true,
+        },
+        ...(header === "Created At" || header === "Updated At"
+          ? { numFmt: "dd-mmm-yyyy hh:mm:ss" }
+          : {}),
+      },
+    }));
 
     // =======================================================
-    // ADD ROWS
+    // ADD ROWS (single pass computes column widths too)
     // =======================================================
 
-    items.forEach(
+    const rowsToAdd: Record<string, any>[] = items.map(
       (item: any) => {
         const user =
           getUserInfo(item);
@@ -1475,9 +1474,21 @@ export async function GET(req: NextRequest) {
           }
         );
 
-        ws.addRow(row);
+        for (let ci = 0; ci < columns.length; ci++) {
+          const val = row[columns[ci]];
+          if (val !== null && val !== undefined && val !== "") {
+            const len = val instanceof Date ? 20 : String(val).length;
+            if (len > colMaxLengths[ci]) {
+              colMaxLengths[ci] = len;
+            }
+          }
+        }
+
+        return row;
       }
     );
+
+    ws.addRows(rowsToAdd);
 
     // =======================================================
     // HEADER FORMAT
@@ -1521,39 +1532,6 @@ export async function GET(req: NextRequest) {
     );
 
     // =======================================================
-    // DATA FORMAT
-    // =======================================================
-
-    ws.eachRow(
-      (row, rowNumber) => {
-        if (
-          rowNumber === 1
-        ) {
-          return;
-        }
-
-        row.height = 24;
-
-        row.eachCell(
-          (cell) => {
-            cell.alignment = {
-              vertical:
-                "middle",
-              wrapText: true,
-            };
-
-            if (
-              cell.value instanceof Date
-            ) {
-              cell.numFmt =
-                "dd-mmm-yyyy hh:mm:ss";
-            }
-          }
-        );
-      }
-    );
-
-    // =======================================================
     // FILTER
     // =======================================================
 
@@ -1581,222 +1559,15 @@ export async function GET(req: NextRequest) {
     ];
 
     // =======================================================
-    // COLUMN WIDTH
+    // COLUMN WIDTH (precomputed in single pass)
     // =======================================================
 
-    columns.forEach(
-      (field, index) => {
-        let maxLength =
-          field.length;
-
-        items.forEach(
-          (item: any) => {
-            const user =
-              getUserInfo(item);
-
-            const data =
-              dataObject(item);
-
-            const valueMap: Record<
-              string,
-              any
-            > = {
-              "Category":
-                item.category,
-
-              "User Name":
-                user.name,
-
-              "User Email":
-                user.email,
-
-              "User ID":
-                user.id,
-
-              "Record ID":
-                item._id,
-
-              "Project Name":
-                firstNonEmpty(
-                  findDynamicValue(
-                    data,
-                    [
-                      "Project Name",
-                      "ProjectName",
-                      "Project",
-                    ]
-                  ),
-                  item.projectNo &&
-                    item.description
-                    ? `${item.projectNo} - ${item.description}`
-                    : null,
-                  item.description,
-                  item.projectNo
-                ),
-
-              "Project No":
-                item.projectNo,
-
-              "Panel Code":
-                item.panelCode,
-
-              "Description":
-                item.description,
-
-              "Account Type":
-                item.accountType,
-
-              "Age":
-                findDynamicValue(
-                  data,
-                  ["Age"]
-                ),
-
-              "Gender":
-                findDynamicValue(
-                  data,
-                  [
-                    "Gender",
-                    "Sex",
-                  ]
-                ),
-
-              "Country":
-                firstNonEmpty(
-                  findDynamicValue(
-                    data,
-                    ["Country"]
-                  ),
-                  item.country
-                ),
-
-              "Location":
-                firstNonEmpty(
-                  findDynamicValue(
-                    data,
-                    ["Location"]
-                  ),
-                  item.country
-                ),
-
-              "Household Income":
-                findDynamicValue(
-                  data,
-                  [
-                    "Household Income",
-                    "HouseholdIncome",
-                    "Income",
-                    "Household Income per month",
-                  ]
-                ),
-
-              "Respondent ID":
-                (() => {
-                  const rid =
-                    firstNonEmpty(
-                      findDynamicValue(
-                        data,
-                        [
-                          "Respondent ID",
-                          "RespondentId",
-                          "RespondentID",
-                          "respondent_id",
-                        ]
-                      ),
-                      item.respondentId,
-                      item.respondent_id
-                    );
-
-                  if (
-                    /^(ip|ip\s*address|address|n\/?a|none|null|undefined|-)$/i.test(
-                      String(
-                        rid
-                      ).trim()
-                    )
-                  ) {
-                    return "N/A";
-                  }
-
-                  return rid;
-                })(),
-
-              "PID":
-                item.pid,
-
-              "Supplier ID":
-                item.supplierId,
-
-              "IP":
-                item.ip,
-
-              "Status":
-                item.status,
-
-              "TNX Project ID":
-                firstNonEmpty(
-                  findDynamicValue(
-                    data,
-                    [
-                      "TNX Project ID",
-                      "TNX Project Id",
-                      "TNXProjectID",
-                      "tnxProjectId",
-                      "tnx_project_id",
-                    ]
-                  ),
-                  item.tnxProjectId
-                ),
-
-              "TNX ID":
-                firstNonEmpty(
-                  findDynamicValue(
-                    data,
-                    [
-                      "TNX ID",
-                      "TNX Id",
-                      "TNXID",
-                      "tnxId",
-                    ]
-                  ),
-                  item.tnxId
-                ),
-
-              "Created At":
-                item.createdAt,
-
-              "Updated At":
-                item.updatedAt,
-
-              ...data,
-            };
-
-            const value =
-              excelValue(
-                valueMap[field]
-              );
-
-            maxLength =
-              Math.max(
-                maxLength,
-                String(
-                  value
-                ).length
-              );
-          }
-        );
-
-        ws.getColumn(
-          index + 1
-        ).width =
-          Math.min(
-            Math.max(
-              maxLength + 2,
-              12
-            ),
-            45
-          );
-      }
-    );
+    colMaxLengths.forEach((maxLength, index) => {
+      ws.getColumn(index + 1).width = Math.min(
+        Math.max(maxLength + 2, 12),
+        45
+      );
+    });
 
     // =======================================================
     // PRINT SETTINGS

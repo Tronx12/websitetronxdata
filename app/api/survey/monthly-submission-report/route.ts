@@ -195,10 +195,30 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Fetch matching survey data
-    const records = await SurveyData.find(filter)
-      .sort({ createdAt: 1 })
-      .lean();
+    // Fetch only required fields (skip heavy rawPaste) and sort safely
+    let records: any[];
+    try {
+      records = await SurveyData.find(filter)
+        .select("projectName projectNo category pid status description data createdAt")
+        .sort({ createdAt: 1 })
+        .allowDiskUse(true)
+        .lean()
+        .exec();
+    } catch (sortErr: any) {
+      const isSortMemoryError =
+        sortErr?.code === 292 ||
+        /Sort exceeded memory limit/i.test(String(sortErr?.message || ""));
+      if (!isSortMemoryError) throw sortErr;
+
+      records = await SurveyData.find(filter)
+        .select("projectName projectNo category pid status description data createdAt")
+        .lean()
+        .exec();
+      records.sort(
+        (a: any, b: any) =>
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+    }
 
     if (!records || records.length === 0) {
       return NextResponse.json(
@@ -229,47 +249,100 @@ export async function GET(req: NextRequest) {
     // 8. count
     // 9. note
     worksheet.columns = [
-      { header: "S.no.", key: "sNo", width: 10 },
-      { header: "Project Name", key: "projectname", width: 32 },
-      { header: "TNX Project ID", key: "tnxProjectId", width: 22 },
-      { header: "Study Type", key: "studyType", width: 18 },
-      { header: "parents id", key: "parentsId", width: 20 },
-      { header: "child id", key: "childId", width: 20 },
-      { header: "respondents id", key: "respondentsId", width: 25 },
-      { header: "status", key: "status", width: 18 },
-      { header: "count", key: "count", width: 12 },
-      { header: "note", key: "note", width: 30 },
+      {
+        header: "S.no.",
+        key: "sNo",
+        width: 10,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "center" },
+        },
+      },
+      {
+        header: "Project Name",
+        key: "projectname",
+        width: 32,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "left" },
+        },
+      },
+      {
+        header: "TNX Project ID",
+        key: "tnxProjectId",
+        width: 22,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "center" },
+        },
+      },
+      {
+        header: "Study Type",
+        key: "studyType",
+        width: 18,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "left" },
+        },
+      },
+      {
+        header: "parents id",
+        key: "parentsId",
+        width: 20,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "left" },
+        },
+      },
+      {
+        header: "child id",
+        key: "childId",
+        width: 20,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "left" },
+        },
+      },
+      {
+        header: "respondents id",
+        key: "respondentsId",
+        width: 25,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "left" },
+        },
+      },
+      {
+        header: "status",
+        key: "status",
+        width: 18,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "center" },
+        },
+      },
+      {
+        header: "count",
+        key: "count",
+        width: 12,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "center" },
+        },
+      },
+      {
+        header: "note",
+        key: "note",
+        width: 30,
+        style: {
+          font: { name: "Calibri", size: 10 },
+          alignment: { vertical: "middle", horizontal: "left" },
+        },
+      },
     ];
 
-    // Style the header row
-    const headerRow = worksheet.getRow(1);
-    headerRow.height = 28;
-    headerRow.eachCell((cell) => {
-      cell.font = {
-        name: "Calibri",
-        size: 11,
-        bold: true,
-        color: { argb: "FFFFFFFF" },
-      };
-      cell.fill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FF1E3A8A" }, // Royal navy blue
-      };
-      cell.alignment = {
-        vertical: "middle",
-        horizontal: "center",
-      };
-      cell.border = {
-        top: { style: "thin", color: { argb: "FFCCCCCC" } },
-        bottom: { style: "medium", color: { argb: "FF111827" } },
-        left: { style: "thin", color: { argb: "FFCCCCCC" } },
-        right: { style: "thin", color: { argb: "FFCCCCCC" } },
-      };
-    });
-
-    // Populate data rows
-    records.forEach((item: any, index: number) => {
+    // Populate data rows in one batch for fast serialization
+    const rowsToAdd = records.map((item: any, index: number) => {
       const data = item.data || {};
 
       // Project Name
@@ -281,7 +354,6 @@ export async function GET(req: NextRequest) {
         data["project_name"] ||
         item.projectName ||
         "N/A";
-
 
       // TNX Project ID
       const tnxProjectId =
@@ -359,7 +431,7 @@ export async function GET(req: NextRequest) {
         item.description ||
         "N/A";
 
-      const row = worksheet.addRow({
+      return {
         sNo: index + 1,
         projectname: String(projectname),
         tnxProjectId: String(tnxProjectId),
@@ -370,36 +442,39 @@ export async function GET(req: NextRequest) {
         status: String(status),
         count: typeof countVal === "number" ? countVal : Number(countVal) || 1,
         note: String(note),
-      });
-
-      row.height = 22;
-
-      // Zebra striping and borders
-      const isEven = index % 2 === 0;
-      row.eachCell((cell, colNumber) => {
-        cell.font = { name: "Calibri", size: 10 };
-        cell.alignment = {
-          vertical: "middle",
-          horizontal:
-            colNumber === 1 || colNumber === 3 || colNumber === 8
-              ? "center"
-              : "left",
-        };
-        if (!isEven) {
-          cell.fill = {
-            type: "pattern",
-            pattern: "solid",
-            fgColor: { argb: "FFF9FAFB" },
-          };
-        }
-        cell.border = {
-          top: { style: "thin", color: { argb: "FFE5E7EB" } },
-          bottom: { style: "thin", color: { argb: "FFE5E7EB" } },
-          left: { style: "thin", color: { argb: "FFE5E7EB" } },
-          right: { style: "thin", color: { argb: "FFE5E7EB" } },
-        };
-      });
+      };
     });
+
+    worksheet.addRows(rowsToAdd);
+
+    // Style the header row (after column styles so header overrides cleanly)
+    const headerRow = worksheet.getRow(1);
+    headerRow.height = 28;
+    headerRow.eachCell((cell) => {
+      cell.font = {
+        name: "Calibri",
+        size: 11,
+        bold: true,
+        color: { argb: "FFFFFFFF" },
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF1E3A8A" }, // Royal navy blue
+      };
+      cell.alignment = {
+        vertical: "middle",
+        horizontal: "center",
+      };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFCCCCCC" } },
+        bottom: { style: "medium", color: { argb: "FF111827" } },
+        left: { style: "thin", color: { argb: "FFCCCCCC" } },
+        right: { style: "thin", color: { argb: "FFCCCCCC" } },
+      };
+    });
+
+    worksheet.views = [{ state: "frozen", ySplit: 1 }];
 
     const buffer = await workbook.xlsx.writeBuffer();
 

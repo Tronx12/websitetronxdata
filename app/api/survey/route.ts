@@ -2448,6 +2448,7 @@ const dateTo = searchParams.get("dateTo");
 
 
     const search = searchParams.get("search") || "";
+    const includeCreator = searchParams.get("includeCreator") === "true";
 
 
 
@@ -3216,12 +3217,17 @@ if (dateFrom || dateTo) {
 
     // ]);
 
+    const listQuery = SurveyData.find(filter)
+      .sort({ [sortBy]: sortOrder })
+      .skip(limit === 0 ? 0 : skip)
+      .limit(limit); // limit = 0 means no limit
+
+    if (includeCreator) {
+      listQuery.populate("createdBy", "name email role");
+    }
+
     const [items, countAgg] = await Promise.all([
-  SurveyData.find(filter)
-    .sort({ [sortBy]: sortOrder })
-    .skip(limit === 0 ? 0 : skip)
-    .limit(limit) // limit = 0 means no limit
-    .lean(),
+      listQuery.lean(),
 
   SurveyData.aggregate([
     { $match: filter },

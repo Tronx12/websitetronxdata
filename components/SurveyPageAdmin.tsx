@@ -21,6 +21,7 @@ import {
   List,
 } from "lucide-react";
 import MonthlySubmissionModal from "@/components/MonthlySubmissionModal";
+import WorkReportModal from "@/components/WorkReportModal";
 import { SUGGESTED_FIELDS, SurveyCategory } from "@/lib/survey-fields";
 
 // ---------- Types ----------
@@ -163,6 +164,21 @@ export default function SurveyPageAdmin({
   const [exporting, setExporting] = useState(false);
   const [reportLoading, setReportLoading] = useState<"weekly" | "monthly" | null>(null);
   const [showMonthlySubmissionModal, setShowMonthlySubmissionModal] = useState(false);
+  const [workReportMode, setWorkReportMode] = useState<"weekly" | "monthly" | null>(null);
+
+  // Global Survey Data Search (on TEAMS landing view)
+  const [globalSearchInput, setGlobalSearchInput] = useState("");
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [globalCategory, setGlobalCategory] = useState<SurveyCategory | "ALL">("ALL");
+  const [globalDateFrom, setGlobalDateFrom] = useState("");
+  const [globalDateTo, setGlobalDateTo] = useState("");
+  const [globalItems, setGlobalItems] = useState<SurveyItem[]>([]);
+  const [globalLoading, setGlobalLoading] = useState(false);
+  const [globalPage, setGlobalPage] = useState(1);
+  const [globalTotalPages, setGlobalTotalPages] = useState(1);
+  const [globalTotal, setGlobalTotal] = useState(0);
+  const [globalRowTotal, setGlobalRowTotal] = useState(0);
+  const [globalExporting, setGlobalExporting] = useState(false);
 
   // Paste (optional for admin)
   const [paste, setPaste] = useState("");
@@ -417,6 +433,143 @@ export default function SurveyPageAdmin({
     fetchGroupedData,
     fetchCategoryCounts,
   ]);
+
+  // ---------- Global Survey Search (TEAMS view) ----------
+  const hasGlobalFilters = Boolean(
+    globalSearch.trim() ||
+      globalCategory !== "ALL" ||
+      globalDateFrom ||
+      globalDateTo
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setGlobalSearch((prev) => {
+        if (prev !== globalSearchInput) {
+          setGlobalPage(1);
+        }
+        return globalSearchInput;
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [globalSearchInput]);
+
+  const fetchGlobalSurveyData = useCallback(async () => {
+    if (!hasGlobalFilters) {
+      setGlobalItems([]);
+      setGlobalTotal(0);
+      setGlobalRowTotal(0);
+      setGlobalTotalPages(1);
+      return;
+    }
+
+    try {
+      setGlobalLoading(true);
+      const params = new URLSearchParams({
+        page: String(globalPage),
+        limit: "20",
+        sortBy: "createdAt",
+        sortOrder: "desc",
+        includeCreator: "true",
+      });
+      if (globalCategory !== "ALL") params.set("category", globalCategory);
+      if (globalSearch.trim()) params.set("search", globalSearch.trim());
+      if (globalDateFrom) params.set("dateFrom", globalDateFrom);
+      if (globalDateTo) params.set("dateTo", globalDateTo);
+
+      const res = await fetch(`/api/survey?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (json.success) {
+        setGlobalItems(json.data || []);
+        setGlobalTotalPages(json.pagination?.totalPages || 1);
+        setGlobalRowTotal(Number(json.pagination?.total) || 0);
+        setGlobalTotal(
+          Number(json.pagination?.totalCounts ?? json.pagination?.total) || 0
+        );
+      }
+    } catch (err) {
+      console.error("Global survey search error:", err);
+    } finally {
+      setGlobalLoading(false);
+    }
+  }, [
+    hasGlobalFilters,
+    globalPage,
+    globalCategory,
+    globalSearch,
+    globalDateFrom,
+    globalDateTo,
+  ]);
+
+  useEffect(() => {
+    if (viewMode === "TEAMS") {
+      fetchGlobalSurveyData();
+    }
+  }, [viewMode, fetchGlobalSurveyData]);
+
+  const handleGlobalExport = async () => {
+    try {
+      setGlobalExporting(true);
+      const params = new URLSearchParams();
+      params.set("teamId", "all");
+
+      if (globalCategory !== "ALL") {
+        params.set("category", globalCategory);
+      }
+      const effectiveSearch = (globalSearchInput || globalSearch).trim();
+      if (effectiveSearch) {
+        params.set("search", effectiveSearch);
+      }
+      if (globalDateFrom) {
+        params.set("startDate", globalDateFrom);
+      }
+      if (globalDateTo) {
+        params.set("endDate", globalDateTo);
+      }
+      params.set("tzOffset", String(new Date().getTimezoneOffset()));
+
+      const res = await fetch(`/api/survey/export?${params.toString()}`, {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        const errorText = await res.text();
+        let errMessage = "Export failed";
+        try {
+          const errorJson = JSON.parse(errorText);
+          if (errorJson?.message) errMessage = errorJson.message;
+        } catch {
+          // ignore
+        }
+        throw new Error(errMessage);
+      }
+
+      const blob = await res.blob();
+      if (!blob.size) {
+        throw new Error("The exported Excel file is empty.");
+      }
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const searchPart = effectiveSearch
+        ? `-search-${effectiveSearch.replace(/[^a-zA-Z0-9-_]/g, "-").slice(0, 40)}`
+        : "-all";
+      a.download = `survey-data-${globalCategory.toLowerCase()}${searchPart}-${Date.now()}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Global survey export failed:", error);
+      alert(error instanceof Error ? error.message : "Failed to download Excel");
+    } finally {
+      setGlobalExporting(false);
+    }
+  };
 
   // ---------- Filtered teams ----------
   const filteredTeams = useMemo(() => {
@@ -906,7 +1059,9 @@ const handleWorkReport = async (
       const json = await res.json();
       if (json.success) {
         setEditingItem(null);
-        if (viewLayout === "DATE_GROUPED") {
+        if (viewMode === "TEAMS") {
+          fetchGlobalSurveyData();
+        } else if (viewLayout === "DATE_GROUPED") {
           fetchGroupedData();
         } else {
           fetchData();
@@ -935,12 +1090,16 @@ const handleWorkReport = async (
           next.delete(id);
           return next;
         });
-        if (viewLayout === "DATE_GROUPED") {
-          fetchGroupedData();
+        if (viewMode === "TEAMS") {
+          fetchGlobalSurveyData();
         } else {
-          fetchData();
+          if (viewLayout === "DATE_GROUPED") {
+            fetchGroupedData();
+          } else {
+            fetchData();
+          }
+          fetchCategoryCounts();
         }
-        fetchCategoryCounts();
         setMessage({ type: "success", text: "Record deleted successfully" });
       } else {
         setMessage({ type: "error", text: json.message || "Delete failed" });
@@ -963,7 +1122,8 @@ const handleWorkReport = async (
   };
 
   const toggleSelectAllVisible = () => {
-    const visibleIds = items.map((i) => i._id);
+    const activeItems = viewMode === "TEAMS" ? globalItems : items;
+    const visibleIds = activeItems.map((i) => i._id);
     const allSelected =
       visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
     setSelectedIds((prev) => {
@@ -1017,12 +1177,16 @@ const handleWorkReport = async (
       const json = await res.json();
       if (json.success) {
         setSelectedIds(new Set());
-        if (viewLayout === "DATE_GROUPED") {
-          fetchGroupedData();
+        if (viewMode === "TEAMS") {
+          fetchGlobalSurveyData();
         } else {
-          fetchData();
+          if (viewLayout === "DATE_GROUPED") {
+            fetchGroupedData();
+          } else {
+            fetchData();
+          }
+          fetchCategoryCounts();
         }
-        fetchCategoryCounts();
         setMessage({
           type: "success",
           text:
@@ -1075,6 +1239,10 @@ const handleWorkReport = async (
       item.accountType || item.projectNo || item.description;
     const hasMeta =
       item.pid || item.supplierId || item.country || item.ip || item.status;
+    const creatorObj =
+      item.createdBy && typeof item.createdBy === "object"
+        ? item.createdBy
+        : null;
 
     return (
       <div
@@ -1103,6 +1271,15 @@ const handleWorkReport = async (
             >
               {item.category}
             </span>
+            {creatorObj && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/70"
+                title={creatorObj.email || creatorObj.name}
+              >
+                <User className="w-3 h-3" />
+                {creatorObj.name || creatorObj.email}
+              </span>
+            )}
             {hasHeader && (
               <span className="text-sm font-medium text-gray-800">
                 {[item.accountType, item.projectNo]
@@ -1116,10 +1293,18 @@ const handleWorkReport = async (
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-400">
-              {new Date(item.createdAt).toLocaleTimeString("en-US", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {viewMode === "TEAMS"
+                ? new Date(item.createdAt).toLocaleString("en-US", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : new Date(item.createdAt).toLocaleTimeString("en-US", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
             </span>
             <button
               onClick={() => openEdit(item)}
@@ -1207,27 +1392,17 @@ const handleWorkReport = async (
 
         <div className="flex gap-2 flex-wrap">
           <button
-            onClick={() => handleWorkReport("weekly")}
-            disabled={reportLoading !== null}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-50 text-sm"
+            onClick={() => setWorkReportMode("weekly")}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm"
           >
-            {reportLoading === "weekly" ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="w-4 h-4" />
-            )}
+            <FileSpreadsheet className="w-4 h-4" />
             Weekly Report
           </button>
           <button
-            onClick={() => handleWorkReport("monthly")}
-            disabled={reportLoading !== null}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-50 text-sm"
+            onClick={() => setWorkReportMode("monthly")}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm"
           >
-            {reportLoading === "monthly" ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="w-4 h-4" />
-            )}
+            <FileSpreadsheet className="w-4 h-4" />
             Monthly Report
           </button>
           <button
@@ -1313,62 +1488,324 @@ const handleWorkReport = async (
 
       {/* ===================== VIEW: TEAMS LIST ===================== */}
       {viewMode === "TEAMS" && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search teams..."
-                value={teamSearch}
-                onChange={(e) => setTeamSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
-              />
+        <div className="space-y-6">
+          {/* Global Search Survey Data + Download */}
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="p-4 border-b bg-gray-50/70 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h5 className="text-sm font-semibold text-gray-900">
+                    Search Survey Data
+                  </h5>
+                  <p className="text-xs text-gray-500">
+                    Search across all teams by PID, Project ID, Respondent ID, Country, or User and download Excel
+                  </p>
+                </div>
+                {hasGlobalFilters && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 self-start sm:self-auto">
+                    {globalTotal} submission{globalTotal !== 1 ? "s" : ""} ({globalRowTotal} row{globalRowTotal !== 1 ? "s" : ""})
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col lg:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Search survey data (PID, TNX Project ID, Respondent ID, Country, User...)"
+                    value={globalSearchInput}
+                    onChange={(e) => setGlobalSearchInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        setGlobalPage(1);
+                        setGlobalSearch(globalSearchInput);
+                      }
+                    }}
+                    className="w-full pl-9 pr-8 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                  />
+                  {globalSearchInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGlobalSearchInput("");
+                        setGlobalSearch("");
+                        setGlobalPage(1);
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      title="Clear search"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={globalCategory}
+                  onChange={(e) => {
+                    setGlobalCategory(e.target.value as SurveyCategory | "ALL");
+                    setGlobalPage(1);
+                  }}
+                  className="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                  aria-label="Filter category"
+                >
+                  <option value="ALL">All Categories</option>
+                  <option value="B2B">B2B</option>
+                  <option value="B2H">B2H</option>
+                  <option value="B2C">B2C</option>
+                </select>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={globalDateFrom}
+                    max={globalDateTo || undefined}
+                    onChange={(e) => {
+                      setGlobalDateFrom(e.target.value);
+                      setGlobalPage(1);
+                    }}
+                    title="From date"
+                    className="border border-gray-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                  />
+                  <span className="text-xs text-gray-400">to</span>
+                  <input
+                    type="date"
+                    value={globalDateTo}
+                    min={globalDateFrom || undefined}
+                    onChange={(e) => {
+                      setGlobalDateTo(e.target.value);
+                      setGlobalPage(1);
+                    }}
+                    title="To date"
+                    className="border border-gray-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGlobalPage(1);
+                      setGlobalSearch(globalSearchInput);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition"
+                  >
+                    <Search className="w-4 h-4" />
+                    Search
+                  </button>
+
+                  {hasGlobalFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGlobalSearchInput("");
+                        setGlobalSearch("");
+                        setGlobalCategory("ALL");
+                        setGlobalDateFrom("");
+                        setGlobalDateTo("");
+                        setGlobalPage(1);
+                        setSelectedIds(new Set());
+                      }}
+                      className="px-3 py-2 border border-gray-300 rounded-lg bg-white hover:bg-gray-100 text-sm text-gray-600"
+                    >
+                      Clear
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleGlobalExport}
+                    disabled={
+                      globalExporting ||
+                      (hasGlobalFilters && !globalLoading && globalItems.length === 0)
+                    }
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg disabled:opacity-50 text-sm font-medium transition whitespace-nowrap"
+                    title="Download Excel for searched/filtered survey data across all teams"
+                  >
+                    {globalExporting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4" />
+                    )}
+                    Download Excel
+                  </button>
+                </div>
+              </div>
             </div>
-            <button
-              onClick={fetchTeams}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm"
-            >
-              Refresh
-            </button>
+
+            {hasGlobalFilters && (
+              <div>
+                {globalItems.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-slate-50 border-b border-gray-200">
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={
+                            globalItems.length > 0 &&
+                            globalItems.every((i) => selectedIds.has(i._id))
+                          }
+                          ref={(el) => {
+                            if (el) {
+                              const some = globalItems.some((i) =>
+                                selectedIds.has(i._id)
+                              );
+                              const all = globalItems.every((i) =>
+                                selectedIds.has(i._id)
+                              );
+                              el.indeterminate = some && !all;
+                            }
+                          }}
+                          onChange={toggleSelectAllVisible}
+                          className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
+                        />
+                        <span>
+                          {globalItems.every((i) => selectedIds.has(i._id))
+                            ? "Deselect all visible"
+                            : `Select all visible (${globalItems.length})`}
+                        </span>
+                      </label>
+                      {selectedIds.size > 0 && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+                          {selectedIds.size} selected
+                        </span>
+                      )}
+                    </div>
+
+                    {selectedIds.size > 0 && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={clearSelection}
+                          className="px-2.5 py-1 text-xs text-gray-600 hover:text-gray-900 border border-gray-300 rounded hover:bg-white transition"
+                        >
+                          Clear selection
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleBulkDelete}
+                          disabled={bulkDeleting}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-semibold shadow-sm transition disabled:opacity-50"
+                        >
+                          {bulkDeleting ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                          Delete Selected ({selectedIds.size})
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {globalLoading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+                  </div>
+                ) : globalItems.length === 0 ? (
+                  <div className="text-center py-10 text-sm text-gray-500">
+                    No matching survey data found
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-gray-100">
+                      {globalItems.map((item) => renderRecordCard(item))}
+                    </div>
+
+                    {globalTotalPages > 1 && (
+                      <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50/50">
+                        <p className="text-sm text-gray-500">
+                          Page {globalPage} of {globalTotalPages} ({globalRowTotal} records, {globalTotal} total count)
+                        </p>
+                        <div className="flex gap-2">
+                          <button
+                            disabled={globalPage === 1}
+                            onClick={() => {
+                              setGlobalPage((p) => p - 1);
+                              setSelectedIds(new Set());
+                            }}
+                            className="px-3 py-1 border rounded bg-white disabled:opacity-40 text-sm"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            disabled={globalPage === globalTotalPages}
+                            onClick={() => {
+                              setGlobalPage((p) => p + 1);
+                              setSelectedIds(new Set());
+                            }}
+                            className="px-3 py-1 border rounded bg-white disabled:opacity-40 text-sm"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
-          {teamsLoading ? (
-            <div className="flex justify-center py-20">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          {/* Teams List */}
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="p-4 border-b flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search teams..."
+                  value={teamSearch}
+                  onChange={(e) => setTeamSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <button
+                onClick={fetchTeams}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm"
+              >
+                Refresh
+              </button>
             </div>
-          ) : filteredTeams.length === 0 ? (
-            <div className="text-center py-20 text-gray-500">
-              No teams found
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {filteredTeams.map((team) => (
-                <button
-                  key={team._id}
-                  onClick={() => openTeam(team)}
-                  className="w-full text-left px-5 py-4 hover:bg-blue-50 transition flex items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                      <Building2 className="w-5 h-5" />
+
+            {teamsLoading ? (
+              <div className="flex justify-center py-20">
+                <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              </div>
+            ) : filteredTeams.length === 0 ? (
+              <div className="text-center py-20 text-gray-500">
+                No teams found
+              </div>
+            ) : (
+              <div className="divide-y divide-gray-100">
+                {filteredTeams.map((team) => (
+                  <button
+                    key={team._id}
+                    onClick={() => openTeam(team)}
+                    className="w-full text-left px-5 py-4 hover:bg-blue-50 transition flex items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900 truncate">
+                          {team.name}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Lead: {team.teamLead?.name || "—"} •{" "}
+                          {team.members.length} member
+                          {team.members.length !== 1 ? "s" : ""}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 truncate">
-                        {team.name}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        Lead: {team.teamLead?.name || "—"} •{" "}
-                        {team.members.length} member
-                        {team.members.length !== 1 ? "s" : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-gray-400 shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
+                    <ChevronRight className="w-5 h-5 text-gray-400 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -2075,6 +2512,13 @@ const handleWorkReport = async (
               }))
             : undefined
         }
+      />
+
+      <WorkReportModal
+        isOpen={workReportMode !== null}
+        onClose={() => setWorkReportMode(null)}
+        initialMode={workReportMode || "weekly"}
+        teamId={selectedTeam?._id}
       />
     </div >
   );

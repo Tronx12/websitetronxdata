@@ -4111,6 +4111,7 @@ import {
 } from "lucide-react";
 import { SUGGESTED_FIELDS, SurveyCategory } from "@/lib/survey-fields";
 import MonthlySubmissionModal from "@/components/MonthlySubmissionModal";
+import WorkReportModal from "@/components/WorkReportModal";
 
 /* ==================================================
    TYPES
@@ -4255,6 +4256,7 @@ export default function SurveyPageTeamLead({
     "weekly" | "monthly" | null
   >(null);
   const [showMonthlySubmissionModal, setShowMonthlySubmissionModal] = useState(false);
+  const [workReportMode, setWorkReportMode] = useState<"weekly" | "monthly" | null>(null);
 
   const [paste, setPaste] = useState("");
   const [message, setMessage] = useState<{
@@ -5191,27 +5193,17 @@ export default function SurveyPageTeamLead({
         <div className="flex flex-col items-start sm:items-end gap-1">
           <div className="flex gap-2 flex-wrap">
             <button
-              onClick={() => handleWorkReport("weekly")}
-              disabled={reportLoading !== null}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-50 text-sm"
+              onClick={() => setWorkReportMode("weekly")}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm"
             >
-              {reportLoading === "weekly" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="w-4 h-4" />
-              )}
+              <FileSpreadsheet className="w-4 h-4" />
               Weekly Work Report
             </button>
             <button
-              onClick={() => handleWorkReport("monthly")}
-              disabled={reportLoading !== null}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-50 text-sm"
+              onClick={() => setWorkReportMode("monthly")}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm"
             >
-              {reportLoading === "monthly" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="w-4 h-4" />
-              )}
+              <FileSpreadsheet className="w-4 h-4" />
               Monthly Work Report
             </button>
             <button
@@ -6207,6 +6199,13 @@ export default function SurveyPageTeamLead({
               }))
             : undefined
         }
+      />
+
+      <WorkReportModal
+        isOpen={workReportMode !== null}
+        onClose={() => setWorkReportMode(null)}
+        initialMode={workReportMode || "weekly"}
+        teamLeadId={currentUserId}
       />
     </div>
   );

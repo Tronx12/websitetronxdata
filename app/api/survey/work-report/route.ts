@@ -4120,9 +4120,39 @@ async function resolveTeamLeadFilter(
  * Calendar calculations are done using UTC,
  * then converted to IST boundaries.
  */
+function parseIsoWeekToMondayUtc(weekStr: string): Date | null {
+  const match = /^(\d{4})-W(\d{2})$/.exec(weekStr.trim());
+  if (!match) return null;
+
+  const isoYear = Number(match[1]);
+  const isoWeek = Number(match[2]);
+  if (isoWeek < 1 || isoWeek > 53) return null;
+
+  // Jan 4 is always in ISO week 1
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7; // Mon=1 .. Sun=7
+  const week1Monday = new Date(jan4);
+  week1Monday.setUTCDate(jan4.getUTCDate() - (jan4Day - 1));
+
+  const targetMonday = new Date(week1Monday);
+  targetMonday.setUTCDate(week1Monday.getUTCDate() + (isoWeek - 1) * 7);
+  return targetMonday;
+}
+
+function getIsoWeekKey(utcDate: Date): string {
+  const d = new Date(Date.UTC(utcDate.getUTCFullYear(), utcDate.getUTCMonth(), utcDate.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
 function getReportDateRange(
-  range: ReportRange
-) {
+  range: ReportRange,
+  weekParam?: string | null,
+  monthParam?: string | null
+): { start: Date; end: Date; periodKey: string; invalid?: string } {
   const now = new Date();
 
   /*
@@ -4160,50 +4190,69 @@ function getReportDateRange(
 
   let startCalendar: Date;
   let endCalendar: Date;
+  let periodKey: string;
 
   /* =======================================================
      WEEKLY
   ======================================================= */
 
   if (range === "weekly") {
-    const dayOfWeek =
-      indiaCalendar.getUTCDay();
+    if (weekParam && weekParam.trim()) {
+      const parsedMonday = parseIsoWeekToMondayUtc(weekParam);
+      if (!parsedMonday) {
+        return {
+          start: new Date(0),
+          end: new Date(0),
+          periodKey: "",
+          invalid: "Invalid week format. Expected YYYY-Www (e.g. 2026-W50).",
+        };
+      }
+      startCalendar = parsedMonday;
+      endCalendar = new Date(startCalendar);
+      endCalendar.setUTCDate(endCalendar.getUTCDate() + 6);
+      periodKey = weekParam.trim();
+    } else {
+      const dayOfWeek =
+        indiaCalendar.getUTCDay();
 
-    /*
-     * Sunday = 0
-     * Monday = 1
-     *
-     * Convert:
-     * Monday = 0
-     * Tuesday = 1
-     * ...
-     * Sunday = 6
-     */
-    const daysFromMonday =
-      dayOfWeek === 0
-        ? 6
-        : dayOfWeek - 1;
+      /*
+       * Sunday = 0
+       * Monday = 1
+       *
+       * Convert:
+       * Monday = 0
+       * Tuesday = 1
+       * ...
+       * Sunday = 6
+       */
+      const daysFromMonday =
+        dayOfWeek === 0
+          ? 6
+          : dayOfWeek - 1;
 
-    /*
-     * Monday
-     */
-    startCalendar =
-      new Date(indiaCalendar);
+      /*
+       * Monday
+       */
+      startCalendar =
+        new Date(indiaCalendar);
 
-    startCalendar.setUTCDate(
-      startCalendar.getUTCDate() -
-        daysFromMonday
-    );
+      startCalendar.setUTCDate(
+        startCalendar.getUTCDate() -
+          daysFromMonday
+      );
 
-    /*
-     * Sunday
-     */
-    endCalendar =
-      new Date(startCalendar);
+      /*
+       * Sunday
+       */
+      endCalendar =
+        new Date(startCalendar);
 
-    endCalendar.setUTCDate(
-      endCalendar.getUTCDate() + 6
-    );
+      endCalendar.setUTCDate(
+        endCalendar.getUTCDate() + 6
+      );
+
+      periodKey = getIsoWeekKey(startCalendar);
+    }
   }
 
   /* =======================================================
@@ -4211,27 +4260,54 @@ function getReportDateRange(
   ======================================================= */
 
   else {
+    let targetYear = year;
+    let targetMonth = month; // 1-12
+
+    if (monthParam && monthParam.trim()) {
+      const match = /^(\d{4})-(\d{2})$/.exec(monthParam.trim());
+      if (!match) {
+        return {
+          start: new Date(0),
+          end: new Date(0),
+          periodKey: "",
+          invalid: "Invalid month format. Expected YYYY-MM (e.g. 2026-12).",
+        };
+      }
+      targetYear = Number(match[1]);
+      targetMonth = Number(match[2]);
+      if (targetMonth < 1 || targetMonth > 12) {
+        return {
+          start: new Date(0),
+          end: new Date(0),
+          periodKey: "",
+          invalid: "Month must be between 01 and 12.",
+        };
+      }
+    }
+
     /*
-     * First day of current month
+     * First day of target month
      */
     startCalendar = new Date(
       Date.UTC(
-        year,
-        month - 1,
+        targetYear,
+        targetMonth - 1,
         1
       )
     );
 
     /*
-     * Last day of current month
+     * Last day of target month
      */
     endCalendar = new Date(
       Date.UTC(
-        year,
-        month,
+        targetYear,
+        targetMonth,
         0
       )
     );
+
+    periodKey = `${targetYear}-${String(targetMonth).padStart(2, "0")}`;
   }
 
   /*
@@ -4273,6 +4349,7 @@ function getReportDateRange(
   return {
     start,
     end,
+    periodKey,
   };
 }
 
@@ -4631,6 +4708,12 @@ export async function GET(
         "teamId"
       );
 
+    const requestedWeek =
+      searchParams.get("week");
+
+    const requestedMonth =
+      searchParams.get("month");
+
     /* =====================================================
        BASE FILTER
     ===================================================== */
@@ -4685,31 +4768,12 @@ export async function GET(
     }
 
     /*
-     * Senior Team Lead
-     * Full report access.
-     */
-    else if (
-      role === "seniorteamlead"
-    ) {
-      // No createdBy restriction.
-    }
-
-    /*
-     * Data Quality Analyst
-     * Full report access.
-     */
-    else if (
-      role ===
-      "dataqualityanalyst"
-    ) {
-      // No createdBy restriction.
-    }
-
-    /*
-     * Admin / HR
+     * Senior Team Lead, Data Quality Analyst, Admin, HR
      * All data OR selected team.
      */
     else if (
+      role === "seniorteamlead" ||
+      role === "dataqualityanalyst" ||
       role === "admin" ||
       role === "hr"
     ) {
@@ -4735,29 +4799,30 @@ export async function GET(
           );
         }
 
-        const teamUsers =
-          await Auth.find(
+        const [teamDoc, teamUsers] = await Promise.all([
+          Team.findOne({ _id: teamOid, isActive: true })
+            .select("members teamLead")
+            .lean(),
+          Auth.find(
             {
               teamId: teamOid,
-
-              isDeleted: {
-                $ne: true,
-              },
-
-              isActive: {
-                $ne: false,
-              },
+              isDeleted: { $ne: true },
+              isActive: { $ne: false },
             },
-            {
-              _id: 1,
-            }
-          ).lean();
+            { _id: 1 }
+          ).lean(),
+        ]);
 
-        const teamUserIds =
-          teamUsers.map(
-            (member: any) =>
-              member._id
-          );
+        const idSet = new Set<string>();
+        teamUsers.forEach((m: any) => idSet.add(String(m._id)));
+        if (teamDoc) {
+          if ((teamDoc as any).teamLead) idSet.add(String((teamDoc as any).teamLead));
+          ((teamDoc as any).members || []).forEach((m: any) => idSet.add(String(m)));
+        }
+
+        const teamUserIds = [...idSet]
+          .filter((id) => mongoose.Types.ObjectId.isValid(id))
+          .map((id) => new mongoose.Types.ObjectId(id));
 
         filter.createdBy = {
           $in: teamUserIds,
@@ -4804,10 +4869,24 @@ export async function GET(
     const {
       start,
       end,
+      periodKey,
+      invalid,
     } =
       getReportDateRange(
-        range
+        range,
+        requestedWeek,
+        requestedMonth
       );
+
+    if (invalid) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: invalid,
+        },
+        { status: 400 }
+      );
+    }
 
     console.log(
       "[WORK REPORT] Date Range",
@@ -4881,6 +4960,7 @@ let items: any[];
 
 try {
   items = await SurveyData.find(filter)
+    .select("-rawPaste -__v")
     .sort({ createdAt: 1 })
     .allowDiskUse(true)
     .lean()
@@ -4896,7 +4976,7 @@ try {
     "[WORK REPORT] DB sort hit memory limit, sorting in Node instead"
   );
 
-  items = await SurveyData.find(filter).lean().exec();
+  items = await SurveyData.find(filter).select("-rawPaste -__v").lean().exec();
 
   items.sort(
     (a: any, b: any) =>
@@ -5079,14 +5159,25 @@ try {
         "Survey Data"
       );
 
-    surveySheet.columns =
-      columns.map(
-        (header) => ({
-          header,
-          key: header,
-          width: 18,
-        })
-      );
+    const colMaxLengths = columns.map((header) => header.length);
+    const istDateFmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+    });
+
+    surveySheet.columns = columns.map((header) => ({
+      header,
+      key: header,
+      width: 18,
+      style: {
+        alignment: {
+          vertical: "middle" as const,
+          wrapText: true,
+        },
+        ...(header === "Created At" || header === "Updated At"
+          ? { numFmt: "yyyy-mm-dd hh:mm:ss" }
+          : {}),
+      },
+    }));
 
     /* =====================================================
        TOTALS
@@ -5117,10 +5208,10 @@ try {
       >();
 
     /* =====================================================
-       ADD SURVEY ROWS
+       ADD SURVEY ROWS (single pass)
     ===================================================== */
 
-    items.forEach(
+    const surveyRowsToAdd = items.map(
       (item: any) => {
         const user =
           getUserInfo(
@@ -5355,14 +5446,7 @@ try {
             date.getTime()
           )
         ) {
-          const dateKey =
-            new Intl.DateTimeFormat(
-              "en-CA",
-              {
-                timeZone:
-                  "Asia/Kolkata",
-              }
-            ).format(date);
+          const dateKey = istDateFmt.format(date);
 
           dailyTotals.set(
             dateKey,
@@ -5565,11 +5649,21 @@ try {
           }
         );
 
-        surveySheet.addRow(
-          row
-        );
+        for (let ci = 0; ci < columns.length; ci++) {
+          const val = row[columns[ci]];
+          if (val !== null && val !== undefined && val !== "") {
+            const len = val instanceof Date ? 20 : String(val).length;
+            if (len > colMaxLengths[ci]) {
+              colMaxLengths[ci] = len;
+            }
+          }
+        }
+
+        return row;
       }
     );
+
+    surveySheet.addRows(surveyRowsToAdd);
 
     /* =====================================================
        SURVEY SHEET FORMATTING
@@ -5643,110 +5737,16 @@ try {
     surveySheet.properties.outlineLevelRow =
       0;
 
-    /*
-     * Ensure all rows are visible.
-     */
-    for (
-      let rowNumber = 2;
-      rowNumber <=
-      surveySheet.rowCount;
-      rowNumber++
-    ) {
-      surveySheet.getRow(
-        rowNumber
-      ).hidden = false;
-    }
-
-    surveySheet.eachRow(
-      (
-        row,
-        rowNumber
-      ) => {
-        if (
-          rowNumber === 1
-        ) {
-          return;
-        }
-
-        row.height = 24;
-
-        row.eachCell(
-          (cell) => {
-            cell.alignment = {
-              vertical:
-                "middle",
-              wrapText: true,
-            };
-          }
-        );
-      }
-    );
-
     /* =====================================================
-       DATE FORMATS
+       AUTO SIZE (single pass precomputed widths)
     ===================================================== */
 
-    surveySheet
-      .getColumn(
-        "Created At"
-      )
-      .numFmt =
-      "yyyy-mm-dd hh:mm:ss";
-
-    surveySheet
-      .getColumn(
-        "Updated At"
-      )
-      .numFmt =
-      "yyyy-mm-dd hh:mm:ss";
-
-    /* =====================================================
-       AUTO SIZE
-    ===================================================== */
-
-    columns.forEach(
-      (
-        columnName,
-        index
-      ) => {
-        let maxLength =
-          columnName.length;
-
-        surveySheet.eachRow(
-          (row) => {
-            const value =
-              row.getCell(
-                index + 1
-              ).value;
-
-            if (
-              value !== null &&
-              value !== undefined
-            ) {
-              maxLength =
-                Math.max(
-                  maxLength,
-                  String(
-                    value
-                  ).length
-                );
-            }
-          }
-        );
-
-        surveySheet
-          .getColumn(
-            index + 1
-          ).width =
-          Math.min(
-            Math.max(
-              maxLength + 2,
-              12
-            ),
-            45
-          );
-      }
-    );
+    colMaxLengths.forEach((maxLength, index) => {
+      surveySheet.getColumn(index + 1).width = Math.min(
+        Math.max(maxLength + 2, 12),
+        45
+      );
+    });
 
     surveySheet.pageSetup = {
       orientation:
@@ -6311,7 +6311,7 @@ try {
     }
 
     const filename =
-      `work-report-${range}-${Date.now()}.xlsx`;
+      `work-report-${range}-${periodKey}.xlsx`;
 
     console.log(
       "[WORK REPORT] Generated:",
