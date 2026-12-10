@@ -361,6 +361,21 @@ export async function GET(request: NextRequest) {
 
     const requestedUserId =
       searchParams.get("userId")?.trim();
+    const requestedMonth =
+      searchParams.get("month")?.trim();
+
+    if (
+      requestedMonth &&
+      !/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid month. Use YYYY-MM",
+        },
+        { status: 400 }
+      );
+    }
 
     if (!requestedUserId) {
       return NextResponse.json(
@@ -516,14 +531,34 @@ export async function GET(request: NextRequest) {
     // SURVEY DATA
     // ========================================================
 
+    const queryFilter: Record<string, any> = {
+      createdBy: requestedObjectId,
+    };
+
+    if (requestedMonth) {
+      const [y, m] = requestedMonth.split("-").map(Number);
+      const nextM = m === 12 ? 1 : m + 1;
+      const nextY = m === 12 ? y + 1 : y;
+      const startDate = new Date(`${requestedMonth}-01T00:00:00+05:30`);
+      const endDate = new Date(
+        `${nextY}-${String(nextM).padStart(2, "0")}-01T00:00:00+05:30`
+      );
+      queryFilter.createdAt = { $gte: startDate, $lt: endDate };
+    }
+
     const records =
-      await SurveyData.find({
-        createdBy: requestedObjectId,
-      })
+      await SurveyData.find(queryFilter)
+        .select("-rawPaste -__v")
         .sort({
           createdAt: -1,
         })
         .lean();
+
+    const totalCounts = records.reduce((sum: number, r: any) => {
+      const raw = r?.data?.Counts ?? r?.data?.counts ?? r?.counts ?? 1;
+      const num = Number(raw);
+      return sum + (Number.isFinite(num) && num > 0 ? Math.floor(num) : 1);
+    }, 0);
 
     // ========================================================
     // RESPONSE
@@ -551,7 +586,11 @@ export async function GET(request: NextRequest) {
             : null,
       },
 
-      total: records.length,
+      total: totalCounts,
+
+      rowCount: records.length,
+
+      month: requestedMonth || null,
 
       records,
     });

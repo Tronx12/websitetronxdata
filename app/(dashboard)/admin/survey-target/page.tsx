@@ -15,6 +15,7 @@ type User = {
   firstTarget: number;
   secondTarget: number;
   completedSurvey?: number;
+  targetMonth?: string | null;
 };
 
 type TeamMember = {
@@ -53,7 +54,13 @@ type SurveyRecord = {
 // HELPERS
 // ============================================================
 
-const CURRENT_MONTH = new Date().toISOString().slice(0, 7);
+const CURRENT_MONTH = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+})
+  .format(new Date())
+  .slice(0, 7);
 
 function formatMonth(month: string) {
   const [year, monthNumber] = month.split("-");
@@ -105,8 +112,7 @@ export default function SurveyTargetPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
 
-  // Targets always use the current month.
-  const month = CURRENT_MONTH;
+  const [month, setMonth] = useState<string>(CURRENT_MONTH);
 
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -137,24 +143,27 @@ export default function SurveyTargetPage() {
 
   const [viewRecord, setViewRecord] = useState<SurveyRecord | null>(null);
 
-  // userId -> total completed surveys this month
+  // userId -> total completed surveys for selected month
   const [userCompletedMap, setUserCompletedMap] =
     useState<Record<string, number>>({});
+  const [selectedUserCompletedTotal, setSelectedUserCompletedTotal] =
+    useState<number>(0);
 
   // ==========================================================
   // LOAD USERS
   // ==========================================================
 
-  const loadUsers = async () => {
+  const loadUsers = async (targetMonth = month) => {
     try {
       setLoading(true);
       setError("");
 
       const response = await fetch(
-        `/api/survey/targets?month=${month}`,
+        `/api/survey/targets?month=${targetMonth}`,
         {
           method: "GET",
           credentials: "include",
+          cache: "no-store",
         }
       );
 
@@ -175,28 +184,10 @@ export default function SurveyTargetPage() {
 
       setUsers(allUsers);
 
-      // Fetch actual survey count for each user (same
-      // source as the View Data button uses)
       const countMap: Record<string, number> = {};
-      await Promise.all(
-        allUsers.map(async (u) => {
-          try {
-            const r = await fetch(
-              `/api/survey/user-data?userId=${u._id}`,
-              { method: "GET", credentials: "include" }
-            );
-            const d = await r.json();
-            if (r.ok && d.success) {
-              countMap[u._id] =
-                (d.records || []).length;
-            } else {
-              countMap[u._id] = 0;
-            }
-          } catch {
-            countMap[u._id] = 0;
-          }
-        })
-      );
+      for (const u of allUsers) {
+        countMap[u._id] = Number(u.completedSurvey ?? 0);
+      }
       setUserCompletedMap(countMap);
     } catch (err: any) {
       setError(
@@ -295,9 +286,13 @@ export default function SurveyTargetPage() {
   };
 
   useEffect(() => {
-    loadUsers();
+    setSelectedUserInfo(null);
+    setRecords([]);
+    setSelectedUserCompletedTotal(0);
+    loadUsers(month);
     loadTeams();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month]);
 
   // ==========================================================
   // TEAM MAPS (Map userId -> teamId and teamName)
@@ -501,6 +496,7 @@ export default function SurveyTargetPage() {
   const handleViewUser = async (userId: string) => {
     setSelectedUserInfo(null);
     setRecords([]);
+    setSelectedUserCompletedTotal(0);
     setMessage("");
     setError("");
 
@@ -519,10 +515,11 @@ export default function SurveyTargetPage() {
       setDataLoading(true);
 
       const response = await fetch(
-        `/api/survey/user-data?userId=${userId}`,
+        `/api/survey/user-data?userId=${userId}&month=${month}`,
         {
           method: "GET",
           credentials: "include",
+          cache: "no-store",
         }
       );
 
@@ -536,12 +533,16 @@ export default function SurveyTargetPage() {
       }
 
       setRecords(data.records || []);
+      setSelectedUserCompletedTotal(
+        Number(data.total ?? (data.records || []).length)
+      );
     } catch (err: any) {
       setError(
         err?.message ||
         "Failed to load user data"
       );
       setRecords([]);
+      setSelectedUserCompletedTotal(0);
     } finally {
       setDataLoading(false);
     }
@@ -676,15 +677,35 @@ export default function SurveyTargetPage() {
       <div className="mx-auto max-w-7xl">
 
         {/* HEADER */}
-        <div className="mb-6">
-          <h4 className="text-2xl font-bold text-gray-900">
-            Survey Target Management
-          </h4>
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h4 className="text-2xl font-bold text-gray-900">
+              Survey Target Management
+            </h4>
 
-          <p className="mt-1 text-sm text-gray-500">
-            Manage teams, view current completed surveys,
-            and assign first and second targets to users.
-          </p>
+            <p className="mt-1 text-sm text-gray-500">
+              Manage teams, view completed surveys by month,
+              and assign recurring first and second targets to users.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl border bg-white px-3.5 py-2 shadow-xs">
+            <label
+              htmlFor="survey-target-month"
+              className="text-xs font-semibold uppercase tracking-wide text-gray-500 whitespace-nowrap"
+            >
+              Month:
+            </label>
+            <input
+              id="survey-target-month"
+              type="month"
+              value={month}
+              onChange={(e) => {
+                if (e.target.value) setMonth(e.target.value);
+              }}
+              className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm font-medium text-gray-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
         </div>
 
         {/* MESSAGE */}
@@ -714,11 +735,11 @@ export default function SurveyTargetPage() {
               </h2>
 
               <p className="mt-1 text-sm text-gray-500">
-                Targets will be saved for{" "}
+                Targets saved for{" "}
                 <span className="font-medium text-gray-700">
                   {formatMonth(month)}
-                </span>
-                .
+                </span>{" "}
+                apply automatically to every subsequent month until updated.
               </p>
             </div>
 
@@ -876,7 +897,7 @@ export default function SurveyTargetPage() {
                     </th>
 
                     <th className="px-6 py-3 text-right">
-                      Completed Survey
+                      Completed Survey ({formatMonth(month)})
                     </th>
 
                     <th className="px-6 py-3 text-right">
@@ -1010,11 +1031,11 @@ export default function SurveyTargetPage() {
 
               <div className="rounded-lg bg-blue-50 px-4 py-2">
                 <span className="text-xs text-gray-500">
-                  Total Surveys
+                  Total Surveys ({formatMonth(month)})
                 </span>
 
                 <div className="text-xl font-bold text-blue-600">
-                  {records.length}
+                  {selectedUserCompletedTotal}
                 </div>
               </div>
             </div>

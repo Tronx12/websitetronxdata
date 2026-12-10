@@ -11,7 +11,18 @@ import mongoose from "mongoose";
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import SurveyTarget from "@/models/SurveyTarget";
+import SurveyData from "@/models/SurveyData";
 import { getCurrentUser } from "@/lib/getuser";
+
+function getCurrentIstMonth(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+  })
+    .format(new Date())
+    .slice(0, 7);
+}
 
 // ============================================================
 // NORMALIZE ROLE
@@ -88,11 +99,9 @@ export async function GET(
 
     const month =
       searchParams.get("month") ||
-      new Date()
-        .toISOString()
-        .slice(0, 7);
+      getCurrentIstMonth();
 
-    if (!/^\d{4}-\d{2}$/.test(month)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
       return NextResponse.json(
         {
           success: false,
@@ -103,52 +112,114 @@ export async function GET(
       );
     }
 
-    // ========================================================
-    // USERS
-    // ========================================================
+    // IST month range [startDate, endDate)
+    const [year, monthNumber] = month.split("-").map(Number);
+    const nextMonth = monthNumber === 12 ? 1 : monthNumber + 1;
+    const nextYear = monthNumber === 12 ? year + 1 : year;
+    const startDate = new Date(`${month}-01T00:00:00+05:30`);
+    const endDate = new Date(
+      `${nextYear}-${String(nextMonth).padStart(2, "0")}-01T00:00:00+05:30`
+    );
 
-    const users = await Auth.find({
-      isDeleted: {
-        $ne: true,
+    const countExpression = {
+      $let: {
+        vars: {
+          raw: {
+            $ifNull: [
+              "$data.Counts",
+              {
+                $ifNull: [
+                  "$data.counts",
+                  { $ifNull: ["$counts", "1"] },
+                ],
+              },
+            ],
+          },
+        },
+        in: {
+          $let: {
+            vars: {
+              parsed: {
+                $convert: {
+                  input: "$$raw",
+                  to: "int",
+                  onError: 1,
+                  onNull: 1,
+                },
+              },
+            },
+            in: {
+              $cond: [{ $gt: ["$$parsed", 0] }, "$$parsed", 1],
+            },
+          },
+        },
       },
+    };
 
-      isActive: {
-        $ne: false,
-      },
-    })
-      .select(
-        "_id name email role teamId"
-      )
-      .sort({
-        name: 1,
+    // ========================================================
+    // USERS + RECURRING TARGETS (latest <= month) + MONTH COMPLETED
+    // ========================================================
+
+    const [users, targets, monthlyCompletedAgg] = await Promise.all([
+      Auth.find({
+        isDeleted: {
+          $ne: true,
+        },
+        isActive: {
+          $ne: false,
+        },
       })
-      .lean();
+        .select("_id name email role teamId")
+        .sort({
+          name: 1,
+        })
+        .lean(),
 
-    // ========================================================
-    // TARGETS
-    // ========================================================
-
-    const targets =
-      await SurveyTarget.find({
-        month,
+      SurveyTarget.find({
+        month: { $lte: month },
       })
-        .select(
-          "_id userId month firstTarget secondTarget"
-        )
-        .lean();
+        .select("_id userId month firstTarget secondTarget updatedAt")
+        .sort({ month: -1, updatedAt: -1 })
+        .lean(),
+
+      SurveyData.aggregate([
+        {
+          $match: {
+            createdAt: { $gte: startDate, $lt: endDate },
+          },
+        },
+        {
+          $group: {
+            _id: "$createdBy",
+            completed: { $sum: countExpression },
+          },
+        },
+      ]),
+    ]);
 
     // ========================================================
-    // TARGET MAP
+    // TARGET MAP (latest assigned target up to selected month)
     // ========================================================
 
     const targetMap =
       new Map<string, any>();
 
     for (const item of targets) {
-      targetMap.set(
-        String(item.userId),
-        item
-      );
+      const uid = String(item.userId);
+      if (!targetMap.has(uid)) {
+        targetMap.set(uid, item);
+      }
+    }
+
+    // ========================================================
+    // COMPLETED MAP (selected month)
+    // ========================================================
+
+    const completedMap = new Map<string, number>();
+    for (const item of monthlyCompletedAgg) {
+      if (item?._id) {
+        completedMap.set(String(item._id), Number(item.completed || 0));
+      }
     }
 
     // ========================================================
@@ -157,13 +228,11 @@ export async function GET(
 
     const result = users.map(
       (user: any) => {
-        const target =
-          targetMap.get(
-            String(user._id)
-          );
+        const uid = String(user._id);
+        const target = targetMap.get(uid);
 
         return {
-          _id: String(user._id),
+          _id: uid,
 
           name:
             user.name ||
@@ -178,6 +247,8 @@ export async function GET(
             ? String(user.teamId)
             : null,
 
+          completedSurvey: completedMap.get(uid) || 0,
+
           firstTarget: Number(
             target?.firstTarget ?? 0
           ),
@@ -185,6 +256,8 @@ export async function GET(
           secondTarget: Number(
             target?.secondTarget ?? 0
           ),
+
+          targetMonth: target?.month || null,
 
           targetId: target?._id
             ? String(target._id)
@@ -346,9 +419,7 @@ export async function POST(
 
     const targetMonth =
       month ||
-      new Date()
-        .toISOString()
-        .slice(0, 7);
+      getCurrentIstMonth();
 
     if (
       !/^\d{4}-\d{2}$/.test(

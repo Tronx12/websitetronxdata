@@ -439,17 +439,24 @@ export async function GET(request: NextRequest) {
 
 
 
-    const targets = await SurveyTarget.find({
-
+    // Carry forward each user's most recent assigned target up to `month`
+    // so targets don't reset to 0 every new month.
+    const rawTargets = await SurveyTarget.find({
       userId: { $in: objectIds },
-
-      month,
-
+      month: { $lte: month },
     })
-
+      .sort({ month: -1, updatedAt: -1 })
       .populate("userId", "name email role")
-
       .lean();
+
+    const latestTargetByUser = new Map<string, any>();
+    for (const item of rawTargets) {
+      const uid = String(item.userId?._id || item.userId);
+      if (!latestTargetByUser.has(uid)) {
+        latestTargetByUser.set(uid, item);
+      }
+    }
+    const targets = Array.from(latestTargetByUser.values());
 
 
 
