@@ -309,6 +309,16 @@ export default function DqaView() {
     return !!l && l.dqaName.trim().toLowerCase() !== me;
   };
 
+
+
+  // Restore previously entered DQA name
+useEffect(() => {
+  const savedName = localStorage.getItem("dqaName");
+  if (savedName) {
+    setDqaName(savedName);
+  }
+}, []);
+
   // ── data loading ─────────────────────────────────────────
 
   const load = useCallback(
@@ -398,15 +408,30 @@ export default function DqaView() {
     loadRef.current = load;
   }, [load]);
 
+  // const login = async () => {
+  //   const n = dqaName.trim();
+  //   if (!n) {
+  //     setError("Please enter your DQA name.");
+  //     return;
+  //   }
+  //   setActiveName(n);
+  //   await load(false);
+  // };
+
   const login = async () => {
-    const n = dqaName.trim();
-    if (!n) {
-      setError("Please enter your DQA name.");
-      return;
-    }
-    setActiveName(n);
-    await load(false);
-  };
+  const n = dqaName.trim();
+
+  if (!n) {
+    setError("Please enter your DQA name.");
+    return;
+  }
+
+  // Save DQA name for next visit
+  localStorage.setItem("dqaName", n);
+
+  setActiveName(n);
+  await load(false);
+};
 
   // ── websocket (only after successful login) ──────────────
 
@@ -1546,14 +1571,14 @@ const openSheet = async () => {
                                 Started {formatTS(lock.startedAt)}
                               </div>
                             )}
-                            {/* <button
+                            <button
                               type="button"
                               onClick={() => unlockOE(oe)}
                               disabled={busy}
                               className="mx-auto mt-2 flex items-center gap-1 rounded-md border border-green-400 bg-white px-3 py-1 text-[11px] font-bold text-green-800 hover:bg-green-100 disabled:opacity-50"
                             >
                               <Unlock size={12} /> Release without deciding
-                            </button> */}
+                            </button>
                           </div>
                         )}
                       </div>
