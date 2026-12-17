@@ -25,5 +25,5 @@ export default async function Page() {
     redirect("/unauthorized");
   }
 
-  return <AdminUsersPage />;
+  return <AdminUsersPage canDelete={user.role === "admin"} />;
 }

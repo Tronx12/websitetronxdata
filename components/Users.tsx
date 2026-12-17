@@ -85,7 +85,11 @@ const shiftLabels: Record<"day" | "night", string> = {
 };
 
 // ---------- Main Component ----------
-export default function AdminUsersPage() {
+export default function AdminUsersPage({
+  canDelete = false,
+}: {
+  canDelete?: boolean;
+}) {
   const pathname = usePathname();
   const deletedUsersHref = pathname?.startsWith("/hr")
     ? "/hr/deleted-users"
@@ -304,12 +308,13 @@ export default function AdminUsersPage() {
   };
 
   const openDeleteModal = (user: UserData) => {
+    if (!canDelete) return;
     setSelectedUser(user);
     setIsDeleteModalOpen(true);
   };
 
   const handleDelete = async () => {
-    if (!selectedUser) return;
+    if (!canDelete || !selectedUser) return;
 
     try {
       const res = await fetch(`/api/auth/users/${selectedUser._id}`, {
@@ -537,13 +542,15 @@ export default function AdminUsersPage() {
                       >
                         <Edit className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => openDeleteModal(user)}
-                        className="p-1.5 rounded-md text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 dark:text-red-400 transition"
-                        title="Delete user"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {canDelete && (
+                        <button
+                          onClick={() => openDeleteModal(user)}
+                          className="p-1.5 rounded-md text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 dark:text-red-400 transition"
+                          title="Delete user"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -1093,7 +1100,7 @@ export default function AdminUsersPage() {
       )}
 
       {/* ---------- Delete Modal ---------- */}
-      {isDeleteModalOpen && selectedUser && (
+      {canDelete && isDeleteModalOpen && selectedUser && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 backdrop-blur-sm">
           <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-sm w-full shadow-xl p-6 animate-in fade-in zoom-in duration-200">
             <div className="flex items-center gap-3 text-red-600 dark:text-red-400 mb-4">
