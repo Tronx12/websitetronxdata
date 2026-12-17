@@ -2,6 +2,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   User,
   Edit,
@@ -15,6 +17,7 @@ import {
   Save,
   Loader2,
   Filter,
+  UserX,
 } from "lucide-react";
 
 // ---------- Types ----------
@@ -83,6 +86,11 @@ const shiftLabels: Record<"day" | "night", string> = {
 
 // ---------- Main Component ----------
 export default function AdminUsersPage() {
+  const pathname = usePathname();
+  const deletedUsersHref = pathname?.startsWith("/hr")
+    ? "/hr/deleted-users"
+    : "/admin/deleted-users";
+
   // State
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -335,7 +343,14 @@ export default function AdminUsersPage() {
             Manage all users, roles, and permissions
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <Link
+            href={deletedUsersHref}
+            className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 transition"
+          >
+            <UserX className="w-4 h-4" />
+            Deleted Users
+          </Link>
           <span className="text-sm text-gray-500 dark:text-gray-400">
             Total: {totalUsers} users
           </span>
@@ -1090,7 +1105,8 @@ export default function AdminUsersPage() {
               <span className="font-semibold text-gray-900 dark:text-white">
                 {selectedUser.name}
               </span>
-              ? This action cannot be undone.
+              ? Their survey, attendance, and other data will be preserved, and
+              you can restore the account anytime from Deleted Users.
             </p>
             <div className="flex justify-end gap-3">
               <button

@@ -178,6 +178,7 @@ export default function OEPerformancePage() {
     employees: [],
   });
   const [data, setData] = useState<PerformanceResult | null>(null);
+  const [allOEs, setAllOEs] = useState<OERecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -201,22 +202,52 @@ export default function OEPerformancePage() {
 
   /* ---------------- load performance data ---------------- */
 
-  const loadPerformance = useCallback(async (f: Filters) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await apiGetPerformance(f);
-      if (!result || result.success !== true) {
-        throw new Error("Unable to load performance data.");
-      }
-      setData(result);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      setError(message);
-    } finally {
-      setLoading(false);
+  // const loadPerformance = useCallback(async (f: Filters) => {
+  //   setLoading(true);
+  //   setError(null);
+  //   try {
+  //     const result = await apiGetPerformance(f);
+  //     if (!result || result.success !== true) {
+  //       throw new Error("Unable to load performance data.");
+  //     }
+  //     setData(result);
+  //   } catch (err) {
+  //     const message = err instanceof Error ? err.message : "Unknown error";
+  //     setError(message);
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // }, []);
+const loadPerformance = useCallback(async (f: Filters) => {
+  setLoading(true);
+  setError(null);
+
+  try {
+    // Load dashboard summary
+    const result = await apiGetPerformance(f);
+
+    if (!result || result.success !== true) {
+      throw new Error("Unable to load performance data.");
     }
-  }, []);
+
+    setData(result);
+
+    // Load OE records using the same filters
+    try {
+      const records = await apiGetOEs(f);
+      setAllOEs(records || []);
+    } catch (oeError) {
+      console.error("DQA correction count error:", oeError);
+      setAllOEs([]);
+    }
+
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    setError(message);
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   useEffect(() => {
     loadPerformance(filters);
@@ -361,6 +392,12 @@ export default function OEPerformancePage() {
   const busy = loading || modalLoading;
   const summary = data?.summary;
 
+  // Count approved OEs where DQA correction was actually used
+const totalDqaCorrection = allOEs.filter(
+  (oe) =>
+    oe.status === "APPROVED" &&
+    Boolean(oe.dqaCorrection?.trim())
+).length;
   /* ============================================================
      RENDER
   ============================================================ */
@@ -510,6 +547,10 @@ export default function OEPerformancePage() {
           <Card title="Total Submission" value={summary?.totalSubmission ?? 0} />
           <Card title="Approved" value={summary?.totalApproved ?? 0} />
           <Card title="Rejected" value={summary?.totalRejected ?? 0} />
+          <Card
+            title="DQA Correction"
+            value={totalDqaCorrection}
+          />
           <Card title="Pending" value={summary?.totalPending ?? 0} />
           <Card title="Approval %" value={`${summary?.approvalRate ?? 0}%`} />
           <Card title="Rejection %" value={`${summary?.rejectionRate ?? 0}%`} />

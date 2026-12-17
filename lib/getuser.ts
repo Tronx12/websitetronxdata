@@ -259,10 +259,10 @@ export async function getCurrentUser(): Promise<{
     // The JWT only identifies the user. Always read the CURRENT
     // role and active status from MongoDB.
     const user = await Auth.findById(payload.userId)
-      .select("_id name email role isActive")
+      .select("_id name email role isActive isDeleted")
       .lean();
 
-    if (!user || user.isActive !== true) {
+    if (!user || user.isDeleted === true || user.isActive !== true) {
       return null;
     }
 

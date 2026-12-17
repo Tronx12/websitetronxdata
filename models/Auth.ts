@@ -80,6 +80,39 @@ const authSchema = new mongoose.Schema(
       default: false,
     },
 
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Auth",
+      default: null,
+    },
+
+    restoredAt: {
+      type: Date,
+      default: null,
+    },
+
+    restoredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Auth",
+      default: null,
+    },
+
+    previousIsActive: {
+      type: Boolean,
+      default: null,
+    },
+
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Auth",

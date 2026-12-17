@@ -4002,8 +4002,6 @@ async function getTeamMemberIdsForLead(
     const teamUsers = await Auth.find(
       {
         teamId: { $in: teamIds },
-        isDeleted: { $ne: true },
-        isActive: { $ne: false },
       },
       { _id: 1 }
     ).lean();
@@ -4806,8 +4804,6 @@ export async function GET(
           Auth.find(
             {
               teamId: teamOid,
-              isDeleted: { $ne: true },
-              isActive: { $ne: false },
             },
             { _id: 1 }
           ).lean(),

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     // ==============================
     await connectDB();
 
-    const users = await Auth.find({})
+    const users = await Auth.find({ isDeleted: { $ne: true } })
       .select("-password -__v")
       .lean();
 

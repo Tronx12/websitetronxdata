@@ -1709,10 +1709,6 @@ export async function GET(
             {
               teamId:
                 teamOid,
-
-              isDeleted: {
-                $ne: true,
-              },
             },
             {
               _id: 1,

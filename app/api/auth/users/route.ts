@@ -39,7 +39,7 @@ export async function GET() {
 
     await connectDB();
 
-    const users = await Auth.find()
+    const users = await Auth.find({ isDeleted: { $ne: true } })
       .select("-password")
       .sort({ createdAt: -1 })
       .lean();

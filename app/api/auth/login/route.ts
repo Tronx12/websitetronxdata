@@ -245,6 +245,41 @@ export async function POST(req: NextRequest) {
     }
 
     // =====================================================
+    // CHECK DELETED ACCOUNT STATUS
+    // =====================================================
+
+    if (user.isDeleted === true) {
+      await createAuditLog({
+        userId: user._id.toString(),
+        action: "LOGIN",
+        module: "Authentication",
+        description: "Login blocked because account has been deleted",
+        entityType: "Auth",
+        entityId: user._id.toString(),
+        metadata: {
+          email: user.email,
+          role: user.role,
+          isDeleted: true,
+          reason: "ACCOUNT_DELETED",
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Your account has been deleted. Please contact the administrator.",
+          code: "ACCOUNT_DELETED",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    // =====================================================
     // CHECK ACCOUNT ACTIVE STATUS
     // =====================================================
 

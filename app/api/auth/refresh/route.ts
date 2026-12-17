@@ -137,11 +137,11 @@ async function refreshSession(req: NextRequest) {
     await connectDB();
 
     const user = await Auth.findById(payload.userId)
-      .select("_id name email role isActive")
+      .select("_id name email role isActive isDeleted")
       .lean();
 
-    // Same rule as getCurrentUser: deactivated accounts cannot refresh
-    if (!user || user.isActive !== true) return null;
+    // Same rule as getCurrentUser: deactivated or deleted accounts cannot refresh
+    if (!user || user.isDeleted === true || user.isActive !== true) return null;
 
     const id = user._id.toString();
 

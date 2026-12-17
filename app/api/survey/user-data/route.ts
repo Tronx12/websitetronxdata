@@ -455,10 +455,6 @@ export async function GET(request: NextRequest) {
       const requestedUser =
         await Auth.findOne({
           _id: requestedObjectId,
-
-          isDeleted: {
-            $ne: true,
-          },
         })
           .select("_id teamId")
           .lean();
@@ -505,13 +501,9 @@ export async function GET(request: NextRequest) {
     const user =
       await Auth.findOne({
         _id: requestedObjectId,
-
-        isDeleted: {
-          $ne: true,
-        },
       })
         .select(
-          "_id name email role teamId"
+          "_id name email role teamId isDeleted"
         )
         .lean();
 

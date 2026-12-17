@@ -26,6 +26,7 @@ import {
   UserCircle,
   Users,
   UsersRound,
+  UserX,
   Network,
 
   // Leave / Documents
@@ -100,6 +101,7 @@ const iconMap = {
   UserCircle,
   Users,
   UsersRound,
+  UserX,
   Network,
 
   FileSpreadsheet,

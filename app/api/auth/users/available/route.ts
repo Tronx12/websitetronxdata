@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     const users = await Auth.find({
       role,
       _id: { $nin: Array.from(assignedIds) },
+      isDeleted: { $ne: true },
       isEmailVerified: true, // optional
     })
       .select("name email phoneNumber workingShift role")

@@ -83,7 +83,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "Email already registered",
+          message: existingUser.isDeleted
+            ? "This email belongs to a deleted user. Restore the user from the Deleted Users page instead."
+            : "Email already registered",
         },
         { status: 409 }
       );

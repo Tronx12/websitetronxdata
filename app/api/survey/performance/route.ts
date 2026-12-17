@@ -226,17 +226,11 @@ export async function GET(request: NextRequest) {
 
       // HR / Admin / Senior Team Lead / Data Quality Analyst: everyone
 
-      const users = await Auth.find({
-
-        isDeleted: { $ne: true },
-
-        isActive: { $ne: false },
-
-      })
-
-        .select("_id")
-
-        .lean();
+      // Include all users here so historical survey submissions for deleted
+      // accounts remain counted in monthly totals and performance reports.
+      const users = await Auth.find({})
+        .select("_id")
+        .lean();
 
 
 
@@ -548,93 +542,68 @@ export async function GET(request: NextRequest) {
 
 
 
-    const users = await Auth.find({
+    const users = await Auth.find({
+      _id: { $in: objectIds },
+    })
+      .select("_id name email role teamId isDeleted isActive")
+      .lean();
 
-      _id: { $in: objectIds },
+    // ========================================================
+    // USER PERFORMANCE RESPONSE
+    // ========================================================
 
-      isDeleted: { $ne: true },
+    const userStats = users
+      .map((user: any) => {
+        const userTarget: any = targets.find(
+          (item: any) => String(item.userId?._id) === String(user._id)
+        );
 
-    })
+        const userCompleted = performanceMap.get(String(user._id)) || 0;
 
-      .select("_id name email role teamId")
+        // Hide deleted users only if they have 0 completed surveys in this month
+        if (user.isDeleted === true && userCompleted === 0) {
+          return null;
+        }
 
-      .lean();
+        const userFirstTarget = Number(userTarget?.firstTarget || 0);
 
+        const userSecondTarget = Number(userTarget?.secondTarget || 0);
 
+        const userTargetValue =
+          userFirstTarget + userSecondTarget || Number(userTarget?.target || 0);
 
-    // ========================================================
+        const userRemaining = Math.max(userTargetValue - userCompleted, 0);
 
-    // USER PERFORMANCE RESPONSE
+        const userAchievement =
+          userTargetValue > 0
+            ? Number(((userCompleted / userTargetValue) * 100).toFixed(2))
+            : 0;
 
-    // ========================================================
+        return {
+          userId: String(user._id),
 
+          name: user.name || user.email || "Unknown",
 
+          email: user.email || "",
 
-    const userStats = users.map((user: any) => {
+          role: user.role || "",
 
-      const userTarget: any = targets.find(
+          isDeleted: Boolean(user.isDeleted),
 
-        (item: any) => String(item.userId?._id) === String(user._id)
+          firstTarget: userFirstTarget,
 
-      );
+          secondTarget: userSecondTarget,
 
+          target: userTargetValue,
 
+          completed: userCompleted,
 
-      const userCompleted = performanceMap.get(String(user._id)) || 0;
+          remaining: userRemaining,
 
-
-
-      const userFirstTarget = Number(userTarget?.firstTarget || 0);
-
-      const userSecondTarget = Number(userTarget?.secondTarget || 0);
-
-
-
-      const userTargetValue =
-
-        userFirstTarget + userSecondTarget || Number(userTarget?.target || 0);
-
-
-
-      const userRemaining = Math.max(userTargetValue - userCompleted, 0);
-
-
-
-      const userAchievement =
-
-        userTargetValue > 0
-
-          ? Number(((userCompleted / userTargetValue) * 100).toFixed(2))
-
-          : 0;
-
-
-
-      return {
-
-        userId: String(user._id),
-
-        name: user.name || user.email || "Unknown",
-
-        email: user.email || "",
-
-        role: user.role || "",
-
-        firstTarget: userFirstTarget,
-
-        secondTarget: userSecondTarget,
-
-        target: userTargetValue,
-
-        completed: userCompleted,
-
-        remaining: userRemaining,
-
-        achievement: userAchievement,
-
-      };
-
-    });
+          achievement: userAchievement,
+        };
+      })
+      .filter(Boolean);
 
 
 

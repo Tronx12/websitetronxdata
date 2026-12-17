@@ -149,6 +149,14 @@ export default function SubmitView({ memberName }: SubmitViewProps) {
   // INITIAL DATA
   // =========================================================
 
+
+useEffect(() => {
+  const savedPid = localStorage.getItem("lastSelectedPID");
+  if (savedPid?.trim()) {
+    setPid(savedPid);
+  }
+}, []);
+
   useEffect(() => {
     let active = true;
 
@@ -257,12 +265,12 @@ export default function SubmitView({ memberName }: SubmitViewProps) {
   );
 
   const relevancyScore = Number(
-  quality?.relevancy_score ?? quality?.relScore ?? 0
-);
+    quality?.relevancy_score ?? quality?.relScore ?? 0
+  );
 
-const invalidScore =
-  quality &&
-  (humanScore <= MIN_HUMAN_SCORE || relevancyScore < MIN_RELEVANCY_SCORE);
+  const invalidScore =
+    quality &&
+    (humanScore <= MIN_HUMAN_SCORE || relevancyScore < MIN_RELEVANCY_SCORE);
 
   // const lowHumanScore = quality && humanScore <= MIN_HUMAN_SCORE;
 
@@ -320,21 +328,21 @@ const invalidScore =
       return;
     }
 
-   const currentHumanScore = Number(
-  quality?.ai_score ?? quality?.aiScore ?? 0
-);
+    const currentHumanScore = Number(
+      quality?.ai_score ?? quality?.aiScore ?? 0
+    );
 
-const currentRelevancyScore = Number(
-  quality?.relevancy_score ?? quality?.relScore ?? 0
-);
+    const currentRelevancyScore = Number(
+      quality?.relevancy_score ?? quality?.relScore ?? 0
+    );
 
-if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
-  setMessage(
-    `Submission requires Human score > 25 and Relevancy score > 60. ` +
-    `Current scores: Human ${currentHumanScore}/100, Relevancy ${currentRelevancyScore}/100.`
-  );
-  return;
-}
+    if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
+      setMessage(
+        `Submission requires Human score > 25 and Relevancy score > 60. ` +
+        `Current scores: Human ${currentHumanScore}/100, Relevancy ${currentRelevancyScore}/100.`
+      );
+      return;
+    }
 
     if (duplicate) {
       setMessage(
@@ -566,9 +574,15 @@ if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
               onFocus={() => setPidOpen(true)}
               onBlur={() => setTimeout(() => setPidOpen(false), 150)}
               onChange={(event) => {
-                setPid(event.target.value);
+                const value = event.target.value;
+                setPid(value);
+                localStorage.setItem("lastSelectedPID", value);
                 setPidOpen(true);
               }}
+            // onChange={(event) => {
+            //   setPid(event.target.value);
+            //   setPidOpen(true);
+            // }}
             />
 
             {pidOpen && filteredPids.length > 0 && (
@@ -576,8 +590,13 @@ if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
                 items={filteredPids}
                 onSelect={(value) => {
                   setPid(value);
+                  localStorage.setItem("lastSelectedPID", value);
                   setPidOpen(false);
                 }}
+              // onSelect={(value) => {
+              //   setPid(value);
+              //   setPidOpen(false);
+              // }}
               />
             )}
           </div>
@@ -662,8 +681,8 @@ if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
         {oe.length > 0 && (
           <div
             className={`mb-3 text-xs font-semibold ${oe.length >= 100 && oe.length <= 300
-                ? "text-success"
-                : "text-orange-600"
+              ? "text-success"
+              : "text-orange-600"
               }`}
           >
             {oe.length >= 100 && oe.length <= 300 ? "✓" : "⚠"} Recommended
@@ -750,7 +769,12 @@ if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
                 <input
                   className="input"
                   value={pid}
-                  onChange={(event) => setPid(event.target.value)}
+                  // onChange={(event) => setPid(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setPid(value);
+                    localStorage.setItem("lastSelectedPID", value);
+                  }}
                   placeholder="PID"
                 />
                 <button
@@ -815,7 +839,7 @@ if (currentHumanScore <= 25 || currentRelevancyScore < 60) {
               checking ||
               !quality ||
               !!duplicate ||
-               invalidScore
+              invalidScore
               // lowHumanScore
             }
           // disabled={checking || !quality || !!duplicate}
@@ -898,7 +922,7 @@ function Quality({ data }: { data: any }) {
 
       {reason && <p className="mt-2 text-xs text-slate-600">{reason}</p>}
 
-      {humanScore <25 && (
+      {humanScore < 25 && (
         <div className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700">
           ⚠️ Your score is very low. Please improve your response before submitting.
         </div>
@@ -919,10 +943,10 @@ function Score({ label, value }: { label: string; value: number }) {
       </div>
       <div
         className={`text-2xl font-bold ${value >= 65
-            ? "text-success"
-            : value >= 50
-              ? "text-orange-600"
-              : "text-danger"
+          ? "text-success"
+          : value >= 50
+            ? "text-orange-600"
+            : "text-danger"
           }`}
       >
         {value}/100

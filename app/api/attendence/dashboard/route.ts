@@ -397,7 +397,7 @@ import WeeklyOffPolicy from "@/models/WeeklyOffPolicy";
 import Shift from "@/models/Shift";
 import { getCurrentUser } from "@/lib/getuser";
 
-const ALLOWED_ROLES = ["admin", "hr", "team-lead", "senior-teamlead"];
+const ALLOWED_ROLES = ["admin", "hr", "team-lead", "senior-teamlead","data-quality-analyst"];
 
 // Lunch allowed per person (minutes)
 const LUNCH_LIMIT_MINUTES = 35;

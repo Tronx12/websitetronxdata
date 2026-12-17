@@ -382,6 +382,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import { getCurrentUser } from "@/lib/getuser";
+import { createAuditLog } from "@/lib/auditLog";
 
 /* =========================================================
    TYPES
@@ -995,21 +996,51 @@ export async function DELETE(
 
     await connectDB();
 
-    const user = await Auth.findByIdAndDelete(id);
+    const user = await Auth.findOne({
+      _id: id,
+      isDeleted: { $ne: true },
+    });
 
     if (!user) {
       return NextResponse.json(
         {
           success: false,
-          message: "User not found",
+          message: "User not found or already deleted",
         },
         { status: 404 }
       );
     }
 
+    // Soft-delete: preserve the Auth document and ALL user data
+    // (SurveyData, Attendance, Leave, Targets, etc.) so nothing is lost
+    // and the user can be restored anytime from the Deleted Users page.
+    user.previousIsActive =
+      typeof user.isActive === "boolean" ? user.isActive : true;
+    user.isDeleted = true;
+    user.deletedAt = new Date();
+    user.deletedBy = new mongoose.Types.ObjectId(String(authUser.userId));
+    user.isActive = false;
+    user.updatedBy = new mongoose.Types.ObjectId(String(authUser.userId));
+
+    await user.save();
+
+    await createAuditLog({
+      userId: String(authUser.userId),
+      action: "DELETE",
+      module: "User Management",
+      description: `Soft-deleted user ${user.name} (${user.email}); user data preserved`,
+      entityType: "Auth",
+      entityId: String(user._id),
+      metadata: {
+        email: user.email,
+        role: user.role,
+        preservedData: true,
+      },
+    });
+
     return NextResponse.json({
       success: true,
-      message: "User deleted successfully",
+      message: "User moved to Deleted Users. All user data has been preserved.",
     });
   } catch (error: any) {
     console.error(

@@ -267,6 +267,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     icon: "CalendarCheck",
     roles: ["data-quality-analyst"],
   },
+         {
+    label: " Attendance Dashboard",
+    path: "/data-quality-analyst/attendance/dashboard",
+    icon: "CalendarCog",
+    roles: ["data-quality-analyst"],
+  },
   {
     label: "Manage Team Attendance",
     path: "/data-quality-analyst/attendance",
@@ -307,6 +313,18 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: "Manage Teams",
     path: "/data-quality-analyst/teams",
     icon: "Network",
+    roles: ["data-quality-analyst"],
+  },
+    {
+    label: "OE Submit Panel",
+    path: "/data-quality-analyst/oe",
+    icon: "Send",
+    roles: ["data-quality-analyst"],
+  },
+  {
+    label: "OE Result Panel",
+    path: "/data-quality-analyst/oe/results",
+    icon: "Trophy",
     roles: ["data-quality-analyst"],
   },
   {
@@ -381,6 +399,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     roles: ["hr"],
   },
   {
+    label: "Deleted Users",
+    path: "/hr/deleted-users",
+    icon: "UserX",
+    roles: ["hr"],
+  },
+  {
     label: "Manage Teams",
     path: "/hr/teams",
     icon: "Network",
@@ -413,6 +437,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: "Manage Users",
     path: "/admin/users",
     icon: "UsersRound",
+    roles: ["admin"],
+  },
+  {
+    label: "Deleted Users",
+    path: "/admin/deleted-users",
+    icon: "UserX",
     roles: ["admin"],
   },
   {
