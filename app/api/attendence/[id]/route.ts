@@ -47,10 +47,20 @@ export async function PUT(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "Invalid id" }, { status: 400 });
     }
 
+    const normalizedUpdates: Record<string, any> = { ...updates };
+    if (typeof updates.status === "string") {
+      normalizedUpdates.isManual = true;
+      normalizedUpdates.weeklyOff = updates.status === "weekly-off";
+      normalizedUpdates.holiday =
+        updates.status === "holiday" ||
+        updates.status === "festival" ||
+        updates.status === "office-off";
+    }
+
     const record = await Attendance.findByIdAndUpdate(
       id,
       {
-        ...updates,
+        ...normalizedUpdates,
         ...(updatedBy && { updatedBy }),
       },
       { new: true, runValidators: true }
@@ -110,4 +120,4 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     console.error("DELETE /api/attendance/[id] error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
-}
+}

@@ -115,6 +115,8 @@ export async function POST(req: NextRequest) {
       logoutTime,
       lunchStart,
       lunchEnd,
+      status,
+      remarks,
       isLate,
       lateByMinutes,
       // loginLocationAddress,
@@ -151,13 +153,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const allowedStatuses = [
+      "present",
+      "absent",
+      "half-day",
+      "office-off",
+      "weekly-off",
+      "holiday",
+      "leave",
+    ] as const;
+    type AllowedStatus = (typeof allowedStatuses)[number];
+    const normalizedStatus: AllowedStatus =
+      typeof status === "string" && (allowedStatuses as readonly string[]).includes(status)
+        ? (status as AllowedStatus)
+        : "present";
+
     const record = await Attendance.create({
       userId,
       date,
+      shiftDate: dayStart,
       loggingTime,
       logoutTime,
       lunchStart,
       lunchEnd,
+      status: normalizedStatus,
+      weeklyOff: normalizedStatus === "weekly-off",
+      holiday:
+        normalizedStatus === "holiday" || normalizedStatus === "office-off",
+      isManual: true,
+      ...(remarks !== undefined ? { remarks } : {}),
       isLate: !!isLate,
       lateByMinutes: lateByMinutes || 0,
       // loginLocationAddress,

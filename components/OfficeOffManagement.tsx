@@ -10,7 +10,8 @@ import { format } from "date-fns";
 type OfficeOffType =
   | "festival"
   | "holiday"
-  | "special";
+  | "special"
+  | "office-off";
 
 type OfficeOffScope =
   | "all"
@@ -42,6 +43,8 @@ interface OfficeOff {
   employeeIds?: any[];
 
   isPaid?: boolean;
+
+  isHalfDay?: boolean;
 
   isActive: boolean;
 }
@@ -203,6 +206,17 @@ export default function OfficeOffManagement({
 
   const [isPaid, setIsPaid] =
     useState(true);
+
+  const [isHalfDay, setIsHalfDay] =
+    useState(false);
+
+  const [syncMonth, setSyncMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+
+  const [syncingWeeklyOff, setSyncingWeeklyOff] =
+    useState(false);
 
   /*
    * =====================================================
@@ -378,7 +392,7 @@ export default function OfficeOffManagement({
         shiftData?.shifts ||
         [];
 
-      
+      setShifts(Array.isArray(shiftList) ? shiftList : []);
     } catch (error) {
       console.error(
         "FETCH SHIFTS ERROR:",
@@ -671,6 +685,8 @@ export default function OfficeOffManagement({
                   selectedEmployeeIds,
 
                 isPaid,
+
+                isHalfDay,
               }),
             }
           );
@@ -702,6 +718,7 @@ export default function OfficeOffManagement({
         setSelectedShiftIds([]);
         setSelectedEmployeeIds([]);
         setIsPaid(true);
+        setIsHalfDay(false);
 
         await fetchOfficeData();
       } catch (error) {
@@ -857,7 +874,8 @@ export default function OfficeOffManagement({
         }
 
         alert(
-          "Company weekly off saved successfully"
+          data?.message ||
+            "Company weekly off saved successfully"
         );
 
         await fetchOfficeData();
@@ -876,6 +894,33 @@ export default function OfficeOffManagement({
         setPolicySubmitting(false);
       }
     };
+
+  const syncWeeklyOffForMonth = async () => {
+    setSyncingWeeklyOff(true);
+    try {
+      const res = await fetch("/api/office-off", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "sync-weekly-off",
+          month: syncMonth,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to sync weekly off");
+      }
+      alert(data?.message || "Weekly off attendance synced");
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to sync weekly off"
+      );
+    } finally {
+      setSyncingWeeklyOff(false);
+    }
+  };
 
   /*
    * =====================================================
@@ -1399,6 +1444,10 @@ export default function OfficeOffManagement({
                         Holiday
                       </option>
 
+                      <option value="office-off">
+                        Office Off
+                      </option>
+
                       <option value="special">
                         Special
                       </option>
@@ -1816,7 +1865,7 @@ export default function OfficeOffManagement({
 
                 {/* PAID + DESCRIPTION */}
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
 
                   <label className="flex items-center gap-3 border rounded-xl px-4 py-3 cursor-pointer bg-white">
                     <input
@@ -1840,6 +1889,25 @@ export default function OfficeOffManagement({
 
                       <div className="text-xs text-gray-500">
                         Count as paid office off
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-center gap-3 border rounded-xl px-4 py-3 cursor-pointer bg-white">
+                    <input
+                      type="checkbox"
+                      checked={isHalfDay}
+                      onChange={(e) => setIsHalfDay(e.target.checked)}
+                      className="w-5 h-5 accent-amber-600"
+                    />
+
+                    <div>
+                      <div className="text-sm font-semibold text-gray-800">
+                        Half Day Off
+                      </div>
+
+                      <div className="text-xs text-gray-500">
+                        Mark attendance as half-day
                       </div>
                     </div>
                   </label>
@@ -2222,20 +2290,36 @@ export default function OfficeOffManagement({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={
-                    saveCompanyWeeklyOff
-                  }
-                  disabled={
-                    policySubmitting
-                  }
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold disabled:opacity-50"
-                >
-                  {policySubmitting
-                    ? "Saving..."
-                    : "Save Company Rule"}
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="month"
+                    value={syncMonth}
+                    onChange={(e) => setSyncMonth(e.target.value)}
+                    className="border border-gray-300 rounded-xl px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={syncWeeklyOffForMonth}
+                    disabled={syncingWeeklyOff}
+                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold disabled:opacity-50"
+                  >
+                    {syncingWeeklyOff ? "Syncing..." : "Sync Weekly Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={
+                      saveCompanyWeeklyOff
+                    }
+                    disabled={
+                      policySubmitting
+                    }
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold disabled:opacity-50"
+                  >
+                    {policySubmitting
+                      ? "Saving..."
+                      : "Save Company Rule"}
+                  </button>
+                </div>
 
               </div>
 

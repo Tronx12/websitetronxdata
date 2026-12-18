@@ -1091,13 +1091,15 @@ function filterByReportType(
       );
 
     case "office-off":
-      return records.filter(
-        (record) =>
-          String(
-            record.status || ""
-          ).toLowerCase() ===
-          "office-off"
-      );
+      return records.filter((record) => {
+        const s = String(record.status || "").toLowerCase();
+        return (
+          s === "office-off" ||
+          s === "weekly-off" ||
+          s === "holiday" ||
+          s === "festival"
+        );
+      });
 
     case "in-out":
     case "summary":
@@ -1440,7 +1442,10 @@ function addSummarySheet(
       count("half-day"),
 
     officeOff:
-      count("office-off"),
+      count("office-off") +
+      count("weekly-off") +
+      count("holiday") +
+      count("festival"),
 
     late:
       records.filter(

@@ -10,7 +10,8 @@ import mongoose, {
 export type OfficeOffType =
   | "festival"
   | "holiday"
-  | "special";
+  | "special"
+  | "office-off";
 
 export type OfficeOffScope =
   | "all"
@@ -38,6 +39,8 @@ export interface IOfficeOff extends Document {
   employeeIds: mongoose.Types.ObjectId[];
 
   isPaid: boolean;
+
+  isHalfDay?: boolean;
 
   isActive: boolean;
 
@@ -71,6 +74,7 @@ const OfficeOffSchema =
           "festival",
           "holiday",
           "special",
+          "office-off",
         ],
         default: "holiday",
         index: true,
@@ -124,6 +128,11 @@ const OfficeOffSchema =
       isPaid: {
         type: Boolean,
         default: true,
+      },
+
+      isHalfDay: {
+        type: Boolean,
+        default: false,
       },
 
       isActive: {

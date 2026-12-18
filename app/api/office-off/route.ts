@@ -12,8 +12,12 @@ import Attendance from "@/models/Attendance";
 
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
+import {
+  syncWeeklyOffAttendance,
+  getIstTodayDateString,
+} from "@/lib/syncWeeklyOffAttendance";
 
-const VALID_TYPES = ["festival", "holiday", "special"] as const;
+const VALID_TYPES = ["festival", "holiday", "special", "office-off"] as const;
 const VALID_SCOPES = ["all", "team", "shift", "employee"] as const;
 const VALID_DAYS = [
   "SUNDAY",
@@ -42,7 +46,7 @@ async function resolveAffectedEmployeeIds(
   shiftIds: string[],
   employeeIds: string[]
 ): Promise<mongoose.Types.ObjectId[]> {
-  const activeFilter = { isActive: { $ne: false } };
+  const activeFilter = { isActive: { $ne: false }, isDeleted: { $ne: true } };
 
   switch (scope) {
     case "all": {
@@ -154,8 +158,22 @@ async function syncAttendanceForOfficeOff(
 
     // Map office-off type to attendance status
     const offType = offDoc.type || "holiday";
-    const attendanceStatus = offType === "festival" ? "festival" : "holiday";
-    const remarks = `${offType === "festival" ? "Festival" : "Holiday"}: ${offDoc.title}`;
+    const isHalfDay = offDoc.isHalfDay === true;
+    const attendanceStatus = isHalfDay
+      ? "half-day"
+      : offType === "festival"
+        ? "festival"
+        : offType === "office-off"
+          ? "office-off"
+          : "holiday";
+    const typeLabel = isHalfDay
+      ? "Half Day"
+      : offType === "festival"
+        ? "Festival"
+        : offType === "office-off"
+          ? "Office Off"
+          : "Holiday";
+    const remarks = `${typeLabel}: ${offDoc.title}`;
 
     const newRecords: any[] = [];
     const updateOps: any[] = [];
@@ -190,16 +208,22 @@ async function syncAttendanceForOfficeOff(
             },
           });
         } else {
-          // If worked, update holiday flag and status to worked-on-holiday
+          // If worked on full-day holiday, mark worked-on-holiday; if half-day, mark half-day
           updateOps.push({
             updateOne: {
               filter: { _id: existing._id },
               update: {
-                $set: {
-                  holiday: true,
-                  holidayId: offDoc._id,
-                  status: "worked-on-holiday",
-                },
+                $set: isHalfDay
+                  ? {
+                      status: "half-day",
+                      holidayId: offDoc._id,
+                      remarks,
+                    }
+                  : {
+                      holiday: true,
+                      holidayId: offDoc._id,
+                      status: "worked-on-holiday",
+                    },
               },
             },
           });
@@ -493,6 +517,7 @@ export async function POST(req: NextRequest) {
       teamIds = [],
       shiftIds = [],
       employeeIds = [],
+      isHalfDay = false,
       isPaid = true,
     } = body;
 
@@ -620,6 +645,7 @@ export async function POST(req: NextRequest) {
       shiftIds: Array.isArray(shiftIds) ? shiftIds.map((id: string) => new mongoose.Types.ObjectId(id)) : [],
       employeeIds: Array.isArray(employeeIds) ? employeeIds.map((id: string) => new mongoose.Types.ObjectId(id)) : [],
       isPaid: isPaid !== false,
+      isHalfDay: isHalfDay === true,
       isActive: true,
       createdBy: userObjectId,
       updatedBy: userObjectId,
@@ -836,6 +862,15 @@ export async function PUT(req: NextRequest) {
           { $set: payload },
           { new: true }
         );
+      } else if (scope === "company") {
+        policy = await WeeklyOffPolicy.findOneAndUpdate(
+          { scope: "company", isActive: true },
+          {
+            $set: payload,
+            $setOnInsert: { createdBy: userObjectId },
+          },
+          { new: true, upsert: true }
+        );
       } else {
         policy = await WeeklyOffPolicy.create({
           ...payload,
@@ -843,10 +878,78 @@ export async function PUT(req: NextRequest) {
         });
       }
 
+      // Automatically sync weekly-off attendance for the current month up to today IST
+      let syncResult = { created: 0, updated: 0, removed: 0 };
+      try {
+        const todayIst = getIstTodayDateString();
+        const monthStart = `${todayIst.slice(0, 7)}-01`;
+        const scopedUserIds =
+          scope === "employee" && employeeId
+            ? [String(employeeId)]
+            : scope === "team" && teamId
+              ? (
+                  await Auth.find({
+                    teamId: new mongoose.Types.ObjectId(teamId),
+                    isActive: { $ne: false },
+                    isDeleted: { $ne: true },
+                  })
+                    .select("_id")
+                    .lean()
+                ).map((u: any) => String(u._id))
+              : undefined;
+
+        syncResult = await syncWeeklyOffAttendance({
+          startDate: monthStart,
+          endDate: todayIst,
+          userIds: scopedUserIds,
+          cleanupRemovedDays: true,
+        });
+      } catch (syncErr) {
+        console.error("WEEKLY POLICY SYNC ERROR:", syncErr);
+      }
+
       return NextResponse.json({
         success: true,
-        message: policyId ? "Weekly off policy updated" : "Weekly off policy created",
+        message: `${policyId ? "Weekly off policy updated" : "Weekly off policy saved"}. Attendance synced (+${syncResult.created} created, ${syncResult.updated} updated, ${syncResult.removed} removed).`,
         data: policy,
+        sync: syncResult,
+      });
+    }
+
+    /*
+     * -----------------------------------------------------
+     * MANUAL SYNC WEEKLY OFF FOR MONTH
+     * -----------------------------------------------------
+     */
+    if (action === "sync-weekly-off") {
+      const todayIst = getIstTodayDateString();
+      const monthParam =
+        typeof body.month === "string" && /^\d{4}-\d{2}$/.test(body.month)
+          ? body.month
+          : todayIst.slice(0, 7);
+      const [yStr, mStr] = monthParam.split("-");
+      const year = Number(yStr);
+      const monthIndex = Number(mStr) - 1;
+      const startDate = `${monthParam}-01`;
+      const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+      const monthEnd = `${monthParam}-${String(lastDay).padStart(2, "0")}`;
+      const endDate =
+        typeof body.includeFuture === "boolean" && body.includeFuture
+          ? monthEnd
+          : monthEnd < todayIst
+            ? monthEnd
+            : todayIst;
+
+      const syncResult = await syncWeeklyOffAttendance({
+        startDate,
+        endDate,
+        cleanupRemovedDays: true,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Weekly off attendance synced for ${monthParam} (${syncResult.created} marked, ${syncResult.updated} updated, ${syncResult.removed} removed).`,
+        sync: syncResult,
       });
     }
 

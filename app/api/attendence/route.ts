@@ -10,6 +10,10 @@ import {
   validateLunchEnd,
 } from "@/lib/shiftValidation";
 import { resolveAttendanceDay } from "@/lib/attendanceRules";
+import {
+  syncWeeklyOffAttendance,
+  getIstTodayDateString,
+} from "@/lib/syncWeeklyOffAttendance";
 
 
 
@@ -99,6 +103,35 @@ export async function GET(request: NextRequest) {
       if (to) {
         filter.date.$lt = addUtcDays(normalizeAttendanceDate(to), 1);
       }
+    }
+
+    // Automatically ensure Sunday / Weekly Off records exist for the queried range (capped at today IST)
+    try {
+      const todayIst = getIstTodayDateString();
+      if (date && date <= todayIst) {
+        await syncWeeklyOffAttendance({
+          startDate: date,
+          endDate: date,
+          ...(userId ? { userIds: [userId] } : {}),
+        });
+      } else if (from) {
+        const rangeEnd = to && to < todayIst ? to : todayIst;
+        if (from <= rangeEnd) {
+          // Guard against unbounded ranges (> 95 days)
+          const diffMs =
+            normalizeAttendanceDate(rangeEnd).getTime() -
+            normalizeAttendanceDate(from).getTime();
+          if (diffMs >= 0 && diffMs <= 95 * 24 * 60 * 60 * 1000) {
+            await syncWeeklyOffAttendance({
+              startDate: from,
+              endDate: rangeEnd,
+              ...(userId ? { userIds: [userId] } : {}),
+            });
+          }
+        }
+      }
+    } catch (syncErr) {
+      console.error("AUTO WEEKLY OFF SYNC ERROR:", syncErr);
     }
 
     const records = await Attendance.find(filter)

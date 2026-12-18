@@ -83,6 +83,8 @@ export async function PUT(
       logoutTime,
       lunchStart,
       lunchEnd,
+      status,
+      remarks,
       isLate,
       lateByMinutes,
       // loginLocationAddress,
@@ -93,6 +95,8 @@ export async function PUT(
       logoutTime: record.logoutTime,
       lunchStart: record.lunchStart,
       lunchEnd: record.lunchEnd,
+      status: record.status,
+      remarks: record.remarks,
       isLate: record.isLate,
       lateByMinutes: record.lateByMinutes,
       // loginLocationAddress: record.loginLocationAddress,
@@ -102,6 +106,24 @@ export async function PUT(
     if (logoutTime !== undefined) record.logoutTime = logoutTime;
     if (lunchStart !== undefined) record.lunchStart = lunchStart;
     if (lunchEnd !== undefined) record.lunchEnd = lunchEnd;
+    if (typeof status === "string") {
+      const allowedStatuses = [
+        "present",
+        "absent",
+        "half-day",
+        "office-off",
+        "weekly-off",
+        "holiday",
+        "leave",
+      ];
+      if (allowedStatuses.includes(status)) {
+        record.status = status as any;
+        record.weeklyOff = status === "weekly-off";
+        record.holiday = status === "holiday" || status === "office-off";
+        record.isManual = true;
+      }
+    }
+    if (remarks !== undefined) record.remarks = remarks;
     if (typeof isLate === "boolean") record.isLate = isLate;
     if (lateByMinutes !== undefined) record.lateByMinutes = lateByMinutes;
     // if (loginLocationAddress !== undefined) record.loginLocationAddress = loginLocationAddress;

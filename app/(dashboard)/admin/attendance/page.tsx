@@ -36,7 +36,15 @@ interface AttendanceRecord {
   logoutTime?: string;
   lunchStart?: string;
   lunchEnd?: string;
-  status?: "present" | "absent" | "half-day" | "office-off";
+  status?:
+    | "present"
+    | "absent"
+    | "half-day"
+    | "office-off"
+    | "weekly-off"
+    | "holiday"
+    | "festival"
+    | "leave";
   lunchDurationMinutes?: number;
   excessLunchMinutes?: number;
   remarks?: string;
@@ -172,6 +180,84 @@ const [editForm, setEditForm] = useState({
   status: "present",
   remarks: "",
 });
+
+const [markModalOpen, setMarkModalOpen] = useState(false);
+const [markSubmitting, setMarkSubmitting] = useState(false);
+const [markForm, setMarkForm] = useState({
+  userId: "",
+  date: new Date().toISOString().split("T")[0],
+  status: "half-day" as
+    | "present"
+    | "absent"
+    | "half-day"
+    | "office-off"
+    | "weekly-off"
+    | "holiday"
+    | "leave",
+  remarks: "",
+});
+
+const handleQuickMarkAttendance = async () => {
+  if (!markForm.date) {
+    alert("Please select a date.");
+    return;
+  }
+
+  const targetUserIds =
+    markForm.userId === "__all__"
+      ? employees.map((emp) => emp.user._id)
+      : markForm.userId
+        ? [markForm.userId]
+        : [];
+
+  if (targetUserIds.length === 0) {
+    alert("Please select an employee or All Employees.");
+    return;
+  }
+
+  setMarkSubmitting(true);
+  let successCount = 0;
+  let failCount = 0;
+
+  try {
+    for (const uid of targetUserIds) {
+      try {
+        const res = await fetch("/api/attendence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: uid,
+            date: markForm.date,
+            status: markForm.status,
+            weeklyOff: markForm.status === "weekly-off",
+            holiday:
+              markForm.status === "holiday" ||
+              markForm.status === "office-off",
+            isManual: true,
+            remarks: markForm.remarks.trim() || undefined,
+          }),
+        });
+        if (res.ok) {
+          successCount++;
+        } else {
+          failCount++;
+        }
+      } catch {
+        failCount++;
+      }
+    }
+
+    alert(
+      `Marked ${successCount} employee(s) as ${markForm.status}` +
+        (failCount > 0 ? ` (${failCount} failed)` : "")
+    );
+    setMarkModalOpen(false);
+    setMarkForm((prev) => ({ ...prev, remarks: "" }));
+    await fetchAttendance(month);
+  } finally {
+    setMarkSubmitting(false);
+  }
+};
 
   // ============================================================
   // FETCH ATTENDANCE
@@ -779,11 +865,7 @@ const saveAttendance = async () => {
                   : undefined,
 
               status:
-                editForm.status as
-                  | "present"
-                  | "absent"
-                  | "half-day"
-                  | "office-off",
+                editForm.status as AttendanceRecord["status"],
 
               remarks:
                 editForm.remarks,
@@ -897,16 +979,25 @@ const deleteAttendance = async (
             </p>
           </div>
 
-          <button
-            onClick={
-              openDownloadPanel
-            }
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg shadow-sm transition-all"
-          >
-            <Download className="w-5 h-5" />
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => setMarkModalOpen(true)}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg shadow-sm transition-all"
+            >
+              + Mark Attendance
+            </button>
 
-            Download Report
-          </button>
+            <button
+              onClick={
+                openDownloadPanel
+              }
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg shadow-sm transition-all"
+            >
+              <Download className="w-5 h-5" />
+
+              Download Report
+            </button>
+          </div>
         </div>
 
         {/* MONTH FILTER */}
@@ -2059,6 +2150,18 @@ const deleteAttendance = async (
               <option value="office-off">
                 Office Off
               </option>
+
+              <option value="weekly-off">
+                Weekly Off
+              </option>
+
+              <option value="holiday">
+                Holiday
+              </option>
+
+              <option value="leave">
+                Leave
+              </option>
             </select>
           </div>
 
@@ -2125,6 +2228,123 @@ const deleteAttendance = async (
 
     </div>
 
+  </div>
+)}
+
+{markModalOpen && (
+  <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+      <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 className="text-lg font-bold text-slate-900">
+            Mark Attendance
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Mark Half Day, Office Off, Weekly Off, Present or Absent
+          </p>
+        </div>
+        <button
+          onClick={() => setMarkModalOpen(false)}
+          className="text-slate-400 hover:text-slate-700 text-xl leading-none"
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="p-6 space-y-4">
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+            Employee
+          </label>
+          <select
+            value={markForm.userId}
+            onChange={(e) =>
+              setMarkForm((prev) => ({ ...prev, userId: e.target.value }))
+            }
+            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+          >
+            <option value="">Select Employee</option>
+            <option value="__all__">All Loaded Employees ({employees.length})</option>
+            {employees.map((emp) => (
+              <option key={emp.user._id} value={emp.user._id}>
+                {emp.user.name} ({emp.user.role})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+            Date
+          </label>
+          <input
+            type="date"
+            value={markForm.date}
+            onChange={(e) =>
+              setMarkForm((prev) => ({ ...prev, date: e.target.value }))
+            }
+            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+            Status
+          </label>
+          <select
+            value={markForm.status}
+            onChange={(e) =>
+              setMarkForm((prev) => ({
+                ...prev,
+                status: e.target.value as typeof prev.status,
+              }))
+            }
+            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+          >
+            <option value="half-day">Half Day</option>
+            <option value="office-off">Office Off</option>
+            <option value="weekly-off">Weekly Off</option>
+            <option value="holiday">Holiday</option>
+            <option value="present">Present</option>
+            <option value="absent">Absent</option>
+            <option value="leave">Leave</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+            Remarks (optional)
+          </label>
+          <input
+            type="text"
+            value={markForm.remarks}
+            onChange={(e) =>
+              setMarkForm((prev) => ({ ...prev, remarks: e.target.value }))
+            }
+            placeholder="e.g. Half day or special office off"
+            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+          />
+        </div>
+      </div>
+
+      <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
+        <button
+          onClick={() => setMarkModalOpen(false)}
+          disabled={markSubmitting}
+          className="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={handleQuickMarkAttendance}
+          disabled={markSubmitting}
+          className="inline-flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+        >
+          {markSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+          {markSubmitting ? "Marking..." : "Mark Attendance"}
+        </button>
+      </div>
+    </div>
   </div>
 )}
 

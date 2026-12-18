@@ -16,6 +16,7 @@ interface AttendanceRecord {
   lateByMinutes?: number;
   lunchStart?: string;
   lunchEnd?: string;
+  status?: string;
   loginLocationAddress?: string;
   remarks?: string;
 }
@@ -25,6 +26,7 @@ interface ModalRecord {
   userId: string;
   userName?: string;
   date: string;
+  status: string;
   loggingTime: string;
   logoutTime: string;
   lunchStart: string;
@@ -190,6 +192,7 @@ export default function TeamLeadAttendancePage() {
       Name: r.userId?.name || "",
       Email: r.userId?.email || "",
       Shift: r.userId?.workingShift || "",
+      Status: r.status || "present",
       "Login Time": formatTime(r.loggingTime),
       "Logout Time": formatTime(r.logoutTime),
       Late: r.isLate ? "Yes" : "No",
@@ -225,6 +228,7 @@ export default function TeamLeadAttendancePage() {
       userId: record.userId?._id || "",
       userName: record.userId?.name,
       date: record.date,
+      status: record.status || "present",
       loggingTime: toTimeInputValue(record.loggingTime),
       logoutTime: toTimeInputValue(record.logoutTime),
       lunchStart: toTimeInputValue(record.lunchStart),
@@ -245,6 +249,7 @@ export default function TeamLeadAttendancePage() {
       userId: selectedEmployee._id,
       userName: selectedEmployee.name,
       date: format(new Date(), "yyyy-MM-dd"),
+      status: "present",
       loggingTime: "",
       logoutTime: "",
       lunchStart: "",
@@ -281,6 +286,7 @@ export default function TeamLeadAttendancePage() {
 
     try {
       const commonPayload = {
+        status: modalRecord.status || "present",
         loggingTime: combineDateAndTime(modalRecord.date, modalRecord.loggingTime),
         logoutTime: combineDateAndTime(modalRecord.date, modalRecord.logoutTime),
         lunchStart: combineDateAndTime(modalRecord.date, modalRecord.lunchStart),
@@ -635,6 +641,23 @@ export default function TeamLeadAttendancePage() {
                   />
                 </div>
               )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select
+                  value={modalRecord.status}
+                  onChange={(e) => setModalRecord({ ...modalRecord, status: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="present">Present</option>
+                  <option value="half-day">Half Day</option>
+                  <option value="absent">Absent</option>
+                  <option value="office-off">Office Off</option>
+                  <option value="weekly-off">Weekly Off</option>
+                  <option value="holiday">Holiday</option>
+                  <option value="leave">Leave</option>
+                </select>
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>

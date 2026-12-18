@@ -4,6 +4,11 @@ import { connectDB } from "@/config/db";
 import WeeklyOffPolicy, { WeekDay } from "@/models/WeeklyOffPolicy";
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
+import Auth from "@/models/Auth";
+import {
+  syncWeeklyOffAttendance,
+  getIstTodayDateString,
+} from "@/lib/syncWeeklyOffAttendance";
 
 const VALID_SCOPES = ["company", "team", "employee"] as const;
 const VALID_DAYS: WeekDay[] = [
@@ -170,10 +175,41 @@ export async function POST(req: NextRequest) {
       metadata: { scope, teamId, employeeId, days, rotational },
     });
 
+    // Auto-sync weekly off attendance for current month up to today IST
+    let syncResult = { created: 0, updated: 0, removed: 0 };
+    try {
+      const todayIst = getIstTodayDateString();
+      const monthStart = `${todayIst.slice(0, 7)}-01`;
+      const scopedUserIds =
+        scope === "employee" && employeeId
+          ? [String(employeeId)]
+          : scope === "team" && teamId
+            ? (
+                await Auth.find({
+                  teamId: new mongoose.Types.ObjectId(teamId),
+                  isActive: { $ne: false },
+                  isDeleted: { $ne: true },
+                })
+                  .select("_id")
+                  .lean()
+              ).map((u: any) => String(u._id))
+            : undefined;
+
+      syncResult = await syncWeeklyOffAttendance({
+        startDate: monthStart,
+        endDate: todayIst,
+        userIds: scopedUserIds,
+        cleanupRemovedDays: true,
+      });
+    } catch (syncErr) {
+      console.error("WEEKLY OFF SYNC ERROR:", syncErr);
+    }
+
     return NextResponse.json({
       success: true,
-      message: policyId ? "Weekly off policy updated" : "Weekly off policy created",
+      message: `${policyId ? "Weekly off policy updated" : "Weekly off policy created"}. Attendance synced (${syncResult.created} marked, ${syncResult.updated} updated).`,
       data: policy,
+      sync: syncResult,
     });
   } catch (error: any) {
     console.error("POST WEEKLY OFF ERROR:", error);
