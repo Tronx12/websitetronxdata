@@ -4,7 +4,7 @@
 
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AuthShell from "@/components/auth/AuthShell";
@@ -12,6 +12,7 @@ import FormField from "@/components/auth/FormField";
 import AuthButton from "@/components/auth/AuthButton";
 import { authApi } from "@/lib/auth-client";
 import { ROLE_REDIRECT, UserRole } from "@/types/role";
+import { isMobilePhoneClient } from "@/lib/deviceCheck";
 
 /**
  * Only follow callbackUrl if it is a local path the user's role may open.
@@ -57,6 +58,11 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
   const [accountPending, setAccountPending] = useState(false);
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
+
+  useEffect(() => {
+    setIsMobileDevice(isMobilePhoneClient());
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm((p) => ({
@@ -71,6 +77,13 @@ function LoginForm() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isMobileDevice || isMobilePhoneClient()) {
+      setError(
+        "Login from mobile phones is not allowed. Please use a desktop or laptop computer."
+      );
+      return;
+    }
 
     setLoading(true);
     setError("");
@@ -102,6 +115,15 @@ function LoginForm() {
         return;
       }
 
+      // Mobile / phone login restriction (must come from the backend)
+      if (err.code === "MOBILE_LOGIN_BLOCKED") {
+        setIsMobileDevice(true);
+        setError(
+          "Login from mobile phones is not allowed. Please use a desktop or laptop computer."
+        );
+        return;
+      }
+
       // IP whitelist restriction (must come from the backend)
       if (err.code === "IP_NOT_WHITELISTED" || err.code === "IP_NOT_ALLOWED") {
         setError(
@@ -123,6 +145,12 @@ function LoginForm() {
       subtitle="Sign in to continue building momentum with your team."
     >
       <form onSubmit={onSubmit} className="auth-form" noValidate>
+        {isMobileDevice && (
+          <div className="auth-alert error">
+            Login from mobile phones is not allowed. Please open this portal on a desktop or laptop computer.
+          </div>
+        )}
+
         <FormField
           label="Email"
           name="email"
@@ -166,7 +194,7 @@ function LoginForm() {
           </div>
         )}
 
-        <AuthButton type="submit" loading={loading}>
+        <AuthButton type="submit" loading={loading} disabled={isMobileDevice}>
           Sign in <span aria-hidden="true">→</span>
         </AuthButton>
       </form>

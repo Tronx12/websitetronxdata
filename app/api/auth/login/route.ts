@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
+import Company from "@/models/Company";
 import IpWhitelist from "@/models/IpWhitelist";
 
 import {
@@ -14,6 +15,7 @@ import {
 } from "@/lib/auth";
 
 import { createAuditLog } from "@/lib/auditLog";
+import { isMobilePhoneUserAgent } from "@/lib/deviceCheck";
 
 /**
  * Get the IP address that should be used for whitelist checking.
@@ -148,6 +150,40 @@ export async function POST(req: NextRequest) {
 
     const userAgent =
       req.headers.get("user-agent") || null;
+
+    const secChUaMobile =
+      req.headers.get("sec-ch-ua-mobile") || null;
+
+    // =====================================================
+    // BLOCK MOBILE / PHONE LOGINS
+    // =====================================================
+
+    if (isMobilePhoneUserAgent(userAgent, secChUaMobile)) {
+      await createAuditLog({
+        action: "LOGIN",
+        module: "Authentication",
+        description: `Login blocked from mobile phone for ${email || "unknown"}`,
+        metadata: {
+          email: email || null,
+          reason: "MOBILE_LOGIN_BLOCKED",
+          secChUaMobile,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          code: "MOBILE_LOGIN_BLOCKED",
+          message:
+            "Login from mobile phones is not allowed. Please use a desktop or laptop computer.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
 
     console.log("========================================");
     console.log("       TRONX LOGIN IP CHECK");
@@ -367,7 +403,8 @@ export async function POST(req: NextRequest) {
       .toLowerCase();
 
     const isAdmin =
-      normalizedRole === "admin";
+      normalizedRole === "admin" ||
+      normalizedRole === "super-admin";
 
     if (!isAdmin) {
       if (!ipAddress) {
@@ -456,15 +493,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Block login for non-super-admin users if their company is deactivated
+    let companyInfo: { _id: string; name: string; code: string } | null = null;
+    if (user.role !== "super-admin" && user.companyId) {
+      const companyDoc: any = await Company.findById(user.companyId)
+        .select("_id name code isActive")
+        .lean();
+      if (!companyDoc || companyDoc.isActive === false) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Your company account is currently inactive. Contact Super Admin.",
+          },
+          { status: 403 }
+        );
+      }
+      companyInfo = {
+        _id: companyDoc._id.toString(),
+        name: companyDoc.name,
+        code: companyDoc.code,
+      };
+    }
+
     // =====================================================
     // CREATE ACCESS TOKEN
     // =====================================================
+
+    const userCompanyId = user.companyId ? user.companyId.toString() : null;
 
     const accessToken = createAccessToken(
       user._id.toString(),
       user.role,
       user.email,
-      user.name
+      user.name,
+      userCompanyId
     );
 
     // =====================================================
@@ -490,6 +552,8 @@ export async function POST(req: NextRequest) {
           email: user.email,
           phoneNumber: user.phoneNumber,
           role: user.role,
+          companyId: userCompanyId,
+          company: companyInfo,
           isEmailVerified:
             user.isEmailVerified,
           isActive: user.isActive,
