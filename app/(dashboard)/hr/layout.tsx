@@ -14,8 +14,8 @@ export default async function HrLayout({
     redirect("/login");
   }
 
-  // Only hr and admin roles are authorized to access HR section
-  if (user.role !== "hr" && user.role !== "admin") {
+  // Only hr, admin, and super-admin roles are authorized to access HR section
+  if (user.role !== "hr" && user.role !== "admin" && user.role !== "super-admin") {
     redirect(ROLE_REDIRECT[user.role] ?? "/unauthorized");
   }
 

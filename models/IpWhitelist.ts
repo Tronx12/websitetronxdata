@@ -4,6 +4,7 @@ export interface IIpWhitelist extends Document {
   ipAddress: string;
   name: string;
   description?: string;
+  companyId?: mongoose.Types.ObjectId | null;
   isActive: boolean;
   createdBy?: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -29,6 +30,13 @@ const IpWhitelistSchema = new Schema<IIpWhitelist>(
       type: String,
       default: "",
       trim: true,
+    },
+
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
     },
 
     isActive: {

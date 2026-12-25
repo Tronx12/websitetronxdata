@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
 export async function GET(req: NextRequest) {
   try {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const allowedRoles = ["admin", "hr", "team-lead","survey-tester"];
+    const allowedRoles = ["super-admin", "admin", "hr", "team-lead","survey-tester"];
 
     if (!allowedRoles.includes(String(currentUser.role))) {
       return NextResponse.json(
@@ -33,7 +34,9 @@ export async function GET(req: NextRequest) {
     // ==============================
     await connectDB();
 
-    const users = await Auth.find({ isDeleted: { $ne: true } })
+    const users = await Auth.find(
+      applyCompanyScope({ isDeleted: { $ne: true } } as Record<string, any>, currentUser)
+    )
       .select("-password -__v")
       .lean();
 
@@ -62,7 +65,7 @@ export async function GET(req: NextRequest) {
         .toLowerCase()
         .trim();
 
-      if (role === "admin") {
+      if (role === "admin" || role === "super-admin") {
         roleGroups.Admin.push(user);
       } else if (role === "hr") {
         roleGroups.HR.push(user);

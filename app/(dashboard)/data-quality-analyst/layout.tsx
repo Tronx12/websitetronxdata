@@ -14,8 +14,8 @@ export default async function DataQualityAnalystLayout({
     redirect("/login");
   }
 
-  // Only data-quality-analyst and admin roles are authorized to access this section
-  if (user.role !== "data-quality-analyst" && user.role !== "admin") {
+  // Only data-quality-analyst, admin, and super-admin roles are authorized to access this section
+  if (user.role !== "data-quality-analyst" && user.role !== "admin" && user.role !== "super-admin") {
     redirect(ROLE_REDIRECT[user.role] ?? "/unauthorized");
   }
 

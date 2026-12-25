@@ -70,7 +70,8 @@ export function createAccessToken(
   userId: string,
   role: string,
   email: string,
-  name: string = ""
+  name: string = "",
+  companyId: string | null = null
 ) {
   return jwt.sign(
     {
@@ -78,6 +79,7 @@ export function createAccessToken(
       role,
       email,
       name,
+      companyId,
       type: "access",
     },
     getSecret("JWT_ACCESS_SECRET"),
@@ -109,7 +111,8 @@ export function verifyAccessToken(token: string) {
     userId: string;
     role: string;
     email: string;
-    name:string;
+    name: string;
+    companyId?: string | null;
     type: "access";
   };
 

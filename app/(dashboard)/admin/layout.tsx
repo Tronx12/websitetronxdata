@@ -14,8 +14,8 @@ export default async function AdminLayout({
     redirect("/login");
   }
 
-  // Only admin role is authorized to access admin section
-  if (user.role !== "admin") {
+  // Only admin or super-admin role is authorized to access admin section
+  if (user.role !== "admin" && user.role !== "super-admin") {
     redirect(ROLE_REDIRECT[user.role] ?? "/unauthorized");
   }
 

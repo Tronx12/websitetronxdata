@@ -6,8 +6,9 @@ import Auth from "@/models/Auth";
 import SurveyData from "@/models/SurveyData";
 import Attendance from "@/models/Attendance";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
-const allowedRoles = ["admin", "hr"];
+const allowedRoles = ["super-admin", "admin", "hr"];
 
 export async function GET() {
   try {
@@ -29,9 +30,15 @@ export async function GET() {
 
     await connectDB();
 
-    const deletedUsers = await Auth.find({ isDeleted: true })
+    const deletedQuery = applyCompanyScope(
+      { isDeleted: true } as Record<string, any>,
+      user
+    );
+
+    const deletedUsers = await Auth.find(deletedQuery)
       .select("-password -emailVerificationOtp -resetPasswordOTP")
       .populate("deletedBy", "name email")
+      .populate("companyId", "name code")
       .sort({ deletedAt: -1, updatedAt: -1 })
       .lean();
 

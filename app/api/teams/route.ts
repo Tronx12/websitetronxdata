@@ -4,17 +4,31 @@ import Team from "@/models/Team";
 import Auth from "@/models/Auth";
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
+import { applyCompanyScope, resolveWriteCompanyId } from "@/lib/tenant";
 
 export async function GET(req: NextRequest) {
   try {
     await connectDB();
 
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";
+    const requestedCompanyId = searchParams.get("companyId");
 
-    const query: any = { isActive: true };
+    const query: any = applyCompanyScope(
+      { isActive: true },
+      currentUser,
+      requestedCompanyId
+    );
     if (search) {
       query.name = { $regex: search, $options: "i" };
     }
@@ -23,6 +37,7 @@ export async function GET(req: NextRequest) {
       .populate("teamLead", "name email role")
       .populate("members", "name email role phoneNumber")
       .populate("createdBy", "name email")
+      .populate("companyId", "name code")
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -53,7 +68,7 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     const currentUser = await getCurrentUser();
-    if (!currentUser || !["admin", "hr"].includes(currentUser.role)) {
+    if (!currentUser || !["super-admin", "admin", "hr"].includes(currentUser.role)) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 403 }
@@ -61,7 +76,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, description, teamLeadId, memberIds = [] } = body;
+    const { name, description, teamLeadId, memberIds = [], companyId: bodyCompanyId } = body;
+    const writeCompanyId = resolveWriteCompanyId(currentUser, bodyCompanyId);
 
     if (!name || !teamLeadId) {
       return NextResponse.json(
@@ -93,8 +109,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Prevent duplicate name
-    const exists = await Team.findOne({ name: name.trim() });
+    // Prevent duplicate name within the same company
+    const exists = await Team.findOne({
+      name: name.trim(),
+      ...(writeCompanyId ? { companyId: writeCompanyId } : {}),
+    });
     if (exists) {
       return NextResponse.json(
         { success: false, message: "Team name already exists" },
@@ -105,6 +124,7 @@ export async function POST(req: NextRequest) {
     const team = await Team.create({
       name: name.trim(),
       description,
+      companyId: writeCompanyId,
       teamLead: teamLeadId,
       members: memberIds,
       createdBy: currentUser.userId,
@@ -134,4 +154,4 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
-}
+}

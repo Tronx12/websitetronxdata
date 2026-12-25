@@ -13,6 +13,7 @@ import Auth from "@/models/Auth";
 import SurveyTarget from "@/models/SurveyTarget";
 import SurveyData from "@/models/SurveyData";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
 function getCurrentIstMonth(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -46,6 +47,7 @@ function isAdminOrHR(role: unknown) {
   // "Senior Teamlead", "Senior-Teamlead" and "senior_teamlead"
   // all become "seniorteamlead".
   return (
+    normalized === "superadmin" ||
     normalized === "admin" ||
     normalized === "seniorteamlead" ||
     normalized === "hr"||
@@ -161,23 +163,33 @@ export async function GET(
     // ========================================================
 
     const [users, targets, monthlyCompletedAgg] = await Promise.all([
-      Auth.find({
-        isDeleted: {
-          $ne: true,
-        },
-        isActive: {
-          $ne: false,
-        },
-      })
+      Auth.find(
+        applyCompanyScope(
+          {
+            isDeleted: {
+              $ne: true,
+            },
+            isActive: {
+              $ne: false,
+            },
+          } as Record<string, any>,
+          currentUser
+        )
+      )
         .select("_id name email role teamId")
         .sort({
           name: 1,
         })
         .lean(),
 
-      SurveyTarget.find({
-        month: { $lte: month },
-      })
+      SurveyTarget.find(
+        applyCompanyScope(
+          {
+            month: { $lte: month },
+          } as Record<string, any>,
+          currentUser
+        )
+      )
         .select("_id userId month firstTarget secondTarget updatedAt")
         .sort({ month: -1, updatedAt: -1 })
         .lean(),

@@ -17,6 +17,7 @@ export type AuditAction =
 
 export interface IAuditLog extends Document {
   userId?: mongoose.Types.ObjectId | null;
+  companyId?: mongoose.Types.ObjectId | null;
 
   action: AuditAction;
 
@@ -44,6 +45,13 @@ const auditLogSchema = new Schema<IAuditLog>(
     userId: {
       type: Schema.Types.ObjectId,
       ref: "Auth",
+      default: null,
+      index: true,
+    },
+
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
       default: null,
       index: true,
     },

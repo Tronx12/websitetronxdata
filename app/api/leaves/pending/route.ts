@@ -5,6 +5,7 @@ import Auth from "@/models/Auth";
 
 import { connectDB } from "@/config/db";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
 import {
   canApproveLeave,
@@ -119,9 +120,12 @@ export async function GET(
      */
 
     const records =
-      await Leave.find({
-        status: "PENDING_APPROVAL",
-      })
+      await Leave.find(
+        applyCompanyScope(
+          { status: "PENDING_APPROVAL" } as Record<string, any>,
+          currentUser
+        )
+      )
         .populate(
           "employeeId",
           "name email role teamId"

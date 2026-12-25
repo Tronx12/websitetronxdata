@@ -55,7 +55,9 @@ export async function GET(req: NextRequest) {
 
     await connectDB();
 
-    const user = await Auth.findById(userId).select("-password");
+    const user = await Auth.findById(userId)
+      .select("-password")
+      .populate("companyId", "name code slug parentCompanyId isActive");
 
     if (!user) {
       return NextResponse.json(
@@ -78,7 +80,10 @@ export async function GET(req: NextRequest) {
         user._id.toString(),
         user.role,
         user.email,
-        user.name || ""
+        user.name || "",
+        user.companyId
+          ? String((user.companyId as any)._id || user.companyId)
+          : null
       );
       const newRefreshToken = createRefreshToken(user._id.toString());
 

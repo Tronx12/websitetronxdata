@@ -20,12 +20,13 @@ interface DeletedUserItem {
   name: string;
   email: string;
   role:
-    | "admin"
-    | "hr"
-    | "team-lead"
-    | "survey-tester"
-    | "senior-teamlead"
-    | "data-quality-analyst";
+  | "admin"
+  | "super-admin"
+  | "hr"
+  | "team-lead"
+  | "survey-tester"
+  | "senior-teamlead"
+  | "data-quality-analyst";
   phoneNumber?: string;
   workingShift?: "day" | "night";
   employeeId?: string;
@@ -42,6 +43,7 @@ interface DeletedUserItem {
 const roleLabels: Record<DeletedUserItem["role"], string> = {
   admin: "Admin",
   hr: "HR",
+  "super-admin": "Super Admin",
   "team-lead": "Team Lead",
   "survey-tester": "Survey Tester",
   "senior-teamlead": "Senior TeamLead",
@@ -51,6 +53,7 @@ const roleLabels: Record<DeletedUserItem["role"], string> = {
 const roleColors: Record<DeletedUserItem["role"], string> = {
   admin: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
   hr: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
+  "super-admin": "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
   "team-lead":
     "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
   "survey-tester":
@@ -321,9 +324,8 @@ export default function DeletedUsersPageClient({
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium ${
-                        roleColors[user.role] || "bg-gray-100 text-gray-700"
-                      }`}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium ${roleColors[user.role] || "bg-gray-100 text-gray-700"
+                        }`}
                     >
                       {roleLabels[user.role] || user.role}
                     </span>

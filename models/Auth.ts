@@ -45,8 +45,23 @@ const authSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["survey-tester", "team-lead", "senior-teamlead", "data-quality-analyst", "hr", "admin"],
+      enum: [
+        "survey-tester",
+        "team-lead",
+        "senior-teamlead",
+        "data-quality-analyst",
+        "hr",
+        "admin",
+        "super-admin",
+      ],
       default: "survey-tester",
+    },
+
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
     },
 
     isEmailVerified: {

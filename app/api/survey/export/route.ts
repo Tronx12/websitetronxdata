@@ -485,6 +485,7 @@ export async function GET(req: NextRequest) {
     // -------------------------------------------------------
 
     else if (
+      role === "superadmin" ||
       role === "admin" ||
       role === "hr"||
       role === "dataqualityanalyst"||

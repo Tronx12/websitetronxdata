@@ -14,8 +14,8 @@ export default async function SurveyTesterLayout({
     redirect("/login");
   }
 
-  // Only survey-tester and admin roles are authorized to access Survey Tester section
-  if (user.role !== "survey-tester" && user.role !== "admin") {
+  // Only survey-tester, admin, and super-admin roles are authorized to access Survey Tester section
+  if (user.role !== "survey-tester" && user.role !== "admin" && user.role !== "super-admin") {
     redirect(ROLE_REDIRECT[user.role] ?? "/unauthorized");
   }
 

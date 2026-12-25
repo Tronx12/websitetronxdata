@@ -12,6 +12,7 @@ import Attendance from "@/models/Attendance";
 
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
+import { applyCompanyScope, resolveWriteCompanyId } from "@/lib/tenant";
 import {
   syncWeeklyOffAttendance,
   getIstTodayDateString,
@@ -44,9 +45,14 @@ async function resolveAffectedEmployeeIds(
   scope: string,
   teamIds: string[],
   shiftIds: string[],
-  employeeIds: string[]
+  employeeIds: string[],
+  companyId?: mongoose.Types.ObjectId | null
 ): Promise<mongoose.Types.ObjectId[]> {
-  const activeFilter = { isActive: { $ne: false }, isDeleted: { $ne: true } };
+  const activeFilter: Record<string, any> = {
+    isActive: { $ne: false },
+    isDeleted: { $ne: true },
+    ...(companyId ? { companyId } : {}),
+  };
 
   switch (scope) {
     case "all": {
@@ -394,13 +400,19 @@ export async function GET(req: NextRequest) {
     // OFFICE OFF
     // ----------------------------------------
 
-    const officeOffs = await OfficeOff.find({
-      date: {
-        $gte: startDate,
-        $lt: endDate,
-      },
-      isActive: true,
-    })
+    const officeOffs = await OfficeOff.find(
+      applyCompanyScope(
+        {
+          date: {
+            $gte: startDate,
+            $lt: endDate,
+          },
+          isActive: true,
+        } as Record<string, any>,
+        user,
+        searchParams.get("companyId")
+      )
+    )
       .populate("createdBy", "name email role")
       .populate("teamIds", "name")
       .populate("shiftIds", "name code")
@@ -420,9 +432,13 @@ export async function GET(req: NextRequest) {
     // ----------------------------------------
 
     const weeklyPolicies =
-      await WeeklyOffPolicy.find({
-        isActive: true,
-      })
+      await WeeklyOffPolicy.find(
+        applyCompanyScope(
+          { isActive: true } as Record<string, any>,
+          user,
+          searchParams.get("companyId")
+        )
+      )
         .populate("teamId", "name")
         .populate("employeeId", "name email")
         .sort({ effectiveFrom: 1 })
@@ -499,7 +515,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!["admin", "hr"].includes(user.role)) {
+    if (!["super-admin", "admin", "hr"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Admin or HR access required" },
         { status: 403 }
@@ -633,6 +649,7 @@ export async function POST(req: NextRequest) {
 
     const groupId = new mongoose.Types.ObjectId().toString();
     const userObjectId = new mongoose.Types.ObjectId(user.userId);
+    const writeCompanyId = resolveWriteCompanyId(user, body.companyId);
 
     const records = dates.map((date) => ({
       date,
@@ -640,6 +657,7 @@ export async function POST(req: NextRequest) {
       type: type || "holiday",
       description: description?.trim() || null,
       groupId,
+      companyId: writeCompanyId,
       scope,
       teamIds: Array.isArray(teamIds) ? teamIds.map((id: string) => new mongoose.Types.ObjectId(id)) : [],
       shiftIds: Array.isArray(shiftIds) ? shiftIds.map((id: string) => new mongoose.Types.ObjectId(id)) : [],
@@ -660,7 +678,8 @@ export async function POST(req: NextRequest) {
         scope,
         teamIds,
         shiftIds,
-        employeeIds
+        employeeIds,
+        writeCompanyId
       );
       attendanceCreated = await syncAttendanceForOfficeOff(
         officeOffs,
@@ -735,7 +754,7 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    if (!["admin", "hr"].includes(user.role)) {
+    if (!["super-admin", "admin", "hr"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Admin or HR access required" },
         { status: 403 }
@@ -841,9 +860,12 @@ export async function PUT(req: NextRequest) {
         );
       }
 
+      const writeCompanyId = resolveWriteCompanyId(user, body.companyId);
+
       const payload = {
         name: name.trim(),
         scope,
+        companyId: writeCompanyId,
         teamId: scope === "team" && teamId ? new mongoose.Types.ObjectId(teamId) : null,
         employeeId: scope === "employee" && employeeId ? new mongoose.Types.ObjectId(employeeId) : null,
         days,
@@ -864,7 +886,11 @@ export async function PUT(req: NextRequest) {
         );
       } else if (scope === "company") {
         policy = await WeeklyOffPolicy.findOneAndUpdate(
-          { scope: "company", isActive: true },
+          {
+            scope: "company",
+            isActive: true,
+            ...(writeCompanyId ? { companyId: writeCompanyId } : {}),
+          },
           {
             $set: payload,
             $setOnInsert: { createdBy: userObjectId },

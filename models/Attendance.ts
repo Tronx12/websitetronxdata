@@ -469,6 +469,8 @@ export interface IAttendance extends Document {
 
   holidayId?: mongoose.Types.ObjectId | null;
 
+  companyId?: mongoose.Types.ObjectId | null;
+
   updatedBy?: mongoose.Types.ObjectId | null;
 
   createdAt: Date;
@@ -500,6 +502,13 @@ const AttendanceSchema = new Schema<IAttendance>(
     shiftId: {
       type: Schema.Types.ObjectId,
       ref: "Shift",
+      default: null,
+      index: true,
+    },
+
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
       default: null,
       index: true,
     },

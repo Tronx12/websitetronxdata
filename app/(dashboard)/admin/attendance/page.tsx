@@ -16,7 +16,7 @@ import {
   CheckSquare,
   Square,
   FileSpreadsheet,
-    Pencil,
+  Pencil,
   Trash2,
 } from "lucide-react";
 
@@ -37,14 +37,14 @@ interface AttendanceRecord {
   lunchStart?: string;
   lunchEnd?: string;
   status?:
-    | "present"
-    | "absent"
-    | "half-day"
-    | "office-off"
-    | "weekly-off"
-    | "holiday"
-    | "festival"
-    | "leave";
+  | "present"
+  | "absent"
+  | "half-day"
+  | "office-off"
+  | "weekly-off"
+  | "holiday"
+  | "festival"
+  | "leave";
   lunchDurationMinutes?: number;
   excessLunchMinutes?: number;
   remarks?: string;
@@ -66,35 +66,35 @@ const REPORT_OPTIONS: {
   value: ReportType;
   label: string;
 }[] = [
-  {
-    value: "month-performance",
-    label: "Month Performance",
-  },
-  {
-    value: "late-in",
-    label: "Month Late In Report",
-  },
-  {
-    value: "absent",
-    label: "Month Absent Report",
-  },
-  {
-    value: "in-out",
-    label: "Month IN/OUT Report",
-  },
-  {
-    value: "summary",
-    label: "Month Summary",
-  },
-  {
-    value: "half-day",
-    label: "Month Half Day Report",
-  },
-  {
-    value: "office-off",
-    label: "Month Office Off Report",
-  },
-];
+    {
+      value: "month-performance",
+      label: "Month Performance",
+    },
+    {
+      value: "late-in",
+      label: "Month Late In Report",
+    },
+    {
+      value: "absent",
+      label: "Month Absent Report",
+    },
+    {
+      value: "in-out",
+      label: "Month IN/OUT Report",
+    },
+    {
+      value: "summary",
+      label: "Month Summary",
+    },
+    {
+      value: "half-day",
+      label: "Month Half Day Report",
+    },
+    {
+      value: "office-off",
+      label: "Month Office Off Report",
+    },
+  ];
 
 function getCurrentMonth() {
   return format(new Date(), "yyyy-MM");
@@ -164,100 +164,100 @@ export default function AttendancePage() {
 
 
   const [editingRecord, setEditingRecord] =
-  useState<AttendanceRecord | null>(null);
+    useState<AttendanceRecord | null>(null);
 
-const [isSaving, setIsSaving] =
-  useState(false);
+  const [isSaving, setIsSaving] =
+    useState(false);
 
-const [isDeleting, setIsDeleting] =
-  useState<string | null>(null);
+  const [isDeleting, setIsDeleting] =
+    useState<string | null>(null);
 
-const [editForm, setEditForm] = useState({
-  loggingTime: "",
-  logoutTime: "",
-  lunchStart: "",
-  lunchEnd: "",
-  status: "present",
-  remarks: "",
-});
+  const [editForm, setEditForm] = useState({
+    loggingTime: "",
+    logoutTime: "",
+    lunchStart: "",
+    lunchEnd: "",
+    status: "present",
+    remarks: "",
+  });
 
-const [markModalOpen, setMarkModalOpen] = useState(false);
-const [markSubmitting, setMarkSubmitting] = useState(false);
-const [markForm, setMarkForm] = useState({
-  userId: "",
-  date: new Date().toISOString().split("T")[0],
-  status: "half-day" as
-    | "present"
-    | "absent"
-    | "half-day"
-    | "office-off"
-    | "weekly-off"
-    | "holiday"
-    | "leave",
-  remarks: "",
-});
+  const [markModalOpen, setMarkModalOpen] = useState(false);
+  const [markSubmitting, setMarkSubmitting] = useState(false);
+  const [markForm, setMarkForm] = useState({
+    userId: "",
+    date: new Date().toISOString().split("T")[0],
+    status: "half-day" as
+      | "present"
+      | "absent"
+      | "half-day"
+      | "office-off"
+      | "weekly-off"
+      | "holiday"
+      | "leave",
+    remarks: "",
+  });
 
-const handleQuickMarkAttendance = async () => {
-  if (!markForm.date) {
-    alert("Please select a date.");
-    return;
-  }
-
-  const targetUserIds =
-    markForm.userId === "__all__"
-      ? employees.map((emp) => emp.user._id)
-      : markForm.userId
-        ? [markForm.userId]
-        : [];
-
-  if (targetUserIds.length === 0) {
-    alert("Please select an employee or All Employees.");
-    return;
-  }
-
-  setMarkSubmitting(true);
-  let successCount = 0;
-  let failCount = 0;
-
-  try {
-    for (const uid of targetUserIds) {
-      try {
-        const res = await fetch("/api/attendence", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: uid,
-            date: markForm.date,
-            status: markForm.status,
-            weeklyOff: markForm.status === "weekly-off",
-            holiday:
-              markForm.status === "holiday" ||
-              markForm.status === "office-off",
-            isManual: true,
-            remarks: markForm.remarks.trim() || undefined,
-          }),
-        });
-        if (res.ok) {
-          successCount++;
-        } else {
-          failCount++;
-        }
-      } catch {
-        failCount++;
-      }
+  const handleQuickMarkAttendance = async () => {
+    if (!markForm.date) {
+      alert("Please select a date.");
+      return;
     }
 
-    alert(
-      `Marked ${successCount} employee(s) as ${markForm.status}` +
+    const targetUserIds =
+      markForm.userId === "__all__"
+        ? employees.map((emp) => emp.user._id)
+        : markForm.userId
+          ? [markForm.userId]
+          : [];
+
+    if (targetUserIds.length === 0) {
+      alert("Please select an employee or All Employees.");
+      return;
+    }
+
+    setMarkSubmitting(true);
+    let successCount = 0;
+    let failCount = 0;
+
+    try {
+      for (const uid of targetUserIds) {
+        try {
+          const res = await fetch("/api/attendence", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: uid,
+              date: markForm.date,
+              status: markForm.status,
+              weeklyOff: markForm.status === "weekly-off",
+              holiday:
+                markForm.status === "holiday" ||
+                markForm.status === "office-off",
+              isManual: true,
+              remarks: markForm.remarks.trim() || undefined,
+            }),
+          });
+          if (res.ok) {
+            successCount++;
+          } else {
+            failCount++;
+          }
+        } catch {
+          failCount++;
+        }
+      }
+
+      alert(
+        `Marked ${successCount} employee(s) as ${markForm.status}` +
         (failCount > 0 ? ` (${failCount} failed)` : "")
-    );
-    setMarkModalOpen(false);
-    setMarkForm((prev) => ({ ...prev, remarks: "" }));
-    await fetchAttendance(month);
-  } finally {
-    setMarkSubmitting(false);
-  }
-};
+      );
+      setMarkModalOpen(false);
+      setMarkForm((prev) => ({ ...prev, remarks: "" }));
+      await fetchAttendance(month);
+    } finally {
+      setMarkSubmitting(false);
+    }
+  };
 
   // ============================================================
   // FETCH ATTENDANCE
@@ -297,7 +297,7 @@ const handleQuickMarkAttendance = async () => {
     } catch (err: any) {
       setError(
         err?.message ||
-          "Something went wrong"
+        "Something went wrong"
       );
 
       setRecords([]);
@@ -360,10 +360,10 @@ const handleQuickMarkAttendance = async () => {
       activeTab === "all"
         ? employees
         : employees.filter(
-            (item) =>
-              item.user.role ===
-              activeTab
-          );
+          (item) =>
+            item.user.role ===
+            activeTab
+        );
 
     if (employeeSearch.trim()) {
       const search =
@@ -520,8 +520,8 @@ const handleQuickMarkAttendance = async () => {
       (current) =>
         current.includes(id)
           ? current.filter(
-              (item) => item !== id
-            )
+            (item) => item !== id
+          )
           : [...current, id]
     );
   };
@@ -545,7 +545,7 @@ const handleQuickMarkAttendance = async () => {
   const downloadExcel = async () => {
     if (
       downloadSelection ===
-        "selected" &&
+      "selected" &&
       selectedUserIds.length === 0
     ) {
       alert(
@@ -651,9 +651,8 @@ const handleQuickMarkAttendance = async () => {
       );
 
       alert(
-        `Download failed: ${
-          err?.message ||
-          "Unknown error"
+        `Download failed: ${err?.message ||
+        "Unknown error"
         }`
       );
     } finally {
@@ -684,184 +683,184 @@ const handleQuickMarkAttendance = async () => {
       setShowDownloadPanel(true);
     };
 
-    // ============================================================
-// EDIT ATTENDANCE
-// ============================================================
+  // ============================================================
+  // EDIT ATTENDANCE
+  // ============================================================
 
-const toDateTimeLocal = (
-  value?: string
-) => {
-  if (!value) return "";
+  const toDateTimeLocal = (
+    value?: string
+  ) => {
+    if (!value) return "";
 
-  const date = new Date(value);
+    const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  const year = date.getFullYear();
-  const month = String(
-    date.getMonth() + 1
-  ).padStart(2, "0");
-  const day = String(
-    date.getDate()
-  ).padStart(2, "0");
-  const hours = String(
-    date.getHours()
-  ).padStart(2, "0");
-  const minutes = String(
-    date.getMinutes()
-  ).padStart(2, "0");
-
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-};
-
-const openEditModal = (
-  record: AttendanceRecord
-) => {
-  setEditingRecord(record);
-
-  setEditForm({
-    loggingTime: toDateTimeLocal(
-      record.loggingTime
-    ),
-    logoutTime: toDateTimeLocal(
-      record.logoutTime
-    ),
-    lunchStart: toDateTimeLocal(
-      record.lunchStart
-    ),
-    lunchEnd: toDateTimeLocal(
-      record.lunchEnd
-    ),
-    status:
-      record.status || "present",
-    remarks:
-      record.remarks || "",
-  });
-};
-
-const closeEditModal = () => {
-  if (isSaving) return;
-
-  setEditingRecord(null);
-
-  setEditForm({
-    loggingTime: "",
-    logoutTime: "",
-    lunchStart: "",
-    lunchEnd: "",
-    status: "present",
-    remarks: "",
-  });
-};
-
-const updateEditField = (
-  field: keyof typeof editForm,
-  value: string
-) => {
-  setEditForm((current) => ({
-    ...current,
-    [field]: value,
-  }));
-};
-
-const saveAttendance = async () => {
-  if (!editingRecord) return;
-
-  try {
-    setIsSaving(true);
-
-    const response = await fetch(
-      `/api/attendence/${editingRecord._id}`,
-      {
-       method: "PUT",
-        headers: {
-          "Content-Type":
-            "application/json",
-        },
-        body: JSON.stringify({
-          loggingTime:
-            editForm.loggingTime
-              ? new Date(
-                  editForm.loggingTime
-                ).toISOString()
-              : null,
-
-          logoutTime:
-            editForm.logoutTime
-              ? new Date(
-                  editForm.logoutTime
-                ).toISOString()
-              : null,
-
-          lunchStart:
-            editForm.lunchStart
-              ? new Date(
-                  editForm.lunchStart
-                ).toISOString()
-              : null,
-
-          lunchEnd:
-            editForm.lunchEnd
-              ? new Date(
-                  editForm.lunchEnd
-                ).toISOString()
-              : null,
-
-          status:
-            editForm.status,
-
-          remarks:
-            editForm.remarks,
-        }),
-      }
-    );
-
-    const data =
-      await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data?.message ||
-          data?.error ||
-          "Failed to update attendance"
-      );
+    if (Number.isNaN(date.getTime())) {
+      return "";
     }
 
-    // Update local state immediately
-    setRecords((current) =>
-      current.map((record) =>
-        record._id ===
-        editingRecord._id
-          ? {
+    const year = date.getFullYear();
+    const month = String(
+      date.getMonth() + 1
+    ).padStart(2, "0");
+    const day = String(
+      date.getDate()
+    ).padStart(2, "0");
+    const hours = String(
+      date.getHours()
+    ).padStart(2, "0");
+    const minutes = String(
+      date.getMinutes()
+    ).padStart(2, "0");
+
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const openEditModal = (
+    record: AttendanceRecord
+  ) => {
+    setEditingRecord(record);
+
+    setEditForm({
+      loggingTime: toDateTimeLocal(
+        record.loggingTime
+      ),
+      logoutTime: toDateTimeLocal(
+        record.logoutTime
+      ),
+      lunchStart: toDateTimeLocal(
+        record.lunchStart
+      ),
+      lunchEnd: toDateTimeLocal(
+        record.lunchEnd
+      ),
+      status:
+        record.status || "present",
+      remarks:
+        record.remarks || "",
+    });
+  };
+
+  const closeEditModal = () => {
+    if (isSaving) return;
+
+    setEditingRecord(null);
+
+    setEditForm({
+      loggingTime: "",
+      logoutTime: "",
+      lunchStart: "",
+      lunchEnd: "",
+      status: "present",
+      remarks: "",
+    });
+  };
+
+  const updateEditField = (
+    field: keyof typeof editForm,
+    value: string
+  ) => {
+    setEditForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const saveAttendance = async () => {
+    if (!editingRecord) return;
+
+    try {
+      setIsSaving(true);
+
+      const response = await fetch(
+        `/api/attendence/${editingRecord._id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+          body: JSON.stringify({
+            loggingTime:
+              editForm.loggingTime
+                ? new Date(
+                  editForm.loggingTime
+                ).toISOString()
+                : null,
+
+            logoutTime:
+              editForm.logoutTime
+                ? new Date(
+                  editForm.logoutTime
+                ).toISOString()
+                : null,
+
+            lunchStart:
+              editForm.lunchStart
+                ? new Date(
+                  editForm.lunchStart
+                ).toISOString()
+                : null,
+
+            lunchEnd:
+              editForm.lunchEnd
+                ? new Date(
+                  editForm.lunchEnd
+                ).toISOString()
+                : null,
+
+            status:
+              editForm.status,
+
+            remarks:
+              editForm.remarks,
+          }),
+        }
+      );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message ||
+          data?.error ||
+          "Failed to update attendance"
+        );
+      }
+
+      // Update local state immediately
+      setRecords((current) =>
+        current.map((record) =>
+          record._id ===
+            editingRecord._id
+            ? {
               ...record,
               loggingTime:
                 editForm.loggingTime
                   ? new Date(
-                      editForm.loggingTime
-                    ).toISOString()
+                    editForm.loggingTime
+                  ).toISOString()
                   : undefined,
 
               logoutTime:
                 editForm.logoutTime
                   ? new Date(
-                      editForm.logoutTime
-                    ).toISOString()
+                    editForm.logoutTime
+                  ).toISOString()
                   : undefined,
 
               lunchStart:
                 editForm.lunchStart
                   ? new Date(
-                      editForm.lunchStart
-                    ).toISOString()
+                    editForm.lunchStart
+                  ).toISOString()
                   : undefined,
 
               lunchEnd:
                 editForm.lunchEnd
                   ? new Date(
-                      editForm.lunchEnd
-                    ).toISOString()
+                    editForm.lunchEnd
+                  ).toISOString()
                   : undefined,
 
               status:
@@ -870,90 +869,90 @@ const saveAttendance = async () => {
               remarks:
                 editForm.remarks,
             }
-          : record
-      )
-    );
+            : record
+        )
+      );
 
-    closeEditModal();
+      closeEditModal();
 
-    alert(
-      "Attendance updated successfully."
-    );
-  } catch (error: any) {
-    console.error(
-      "Update attendance error:",
-      error
-    );
+      alert(
+        "Attendance updated successfully."
+      );
+    } catch (error: any) {
+      console.error(
+        "Update attendance error:",
+        error
+      );
 
-    alert(
-      error?.message ||
+      alert(
+        error?.message ||
         "Failed to update attendance"
-    );
-  } finally {
-    setIsSaving(false);
-  }
-};
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
-// ============================================================
-// DELETE ATTENDANCE
-// ============================================================
+  // ============================================================
+  // DELETE ATTENDANCE
+  // ============================================================
 
-const deleteAttendance = async (
-  record: AttendanceRecord
-) => {
-  const confirmed = window.confirm(
-    `Are you sure you want to delete attendance for ${formatDate(
-      record.date
-    )}?\n\nThis action cannot be undone.`
-  );
-
-  if (!confirmed) return;
-
-  try {
-    setIsDeleting(record._id);
-
-    const response = await fetch(
-      `/api/attendence/${record._id}`,
-      {
-        method: "DELETE",
-      }
+  const deleteAttendance = async (
+    record: AttendanceRecord
+  ) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete attendance for ${formatDate(
+        record.date
+      )}?\n\nThis action cannot be undone.`
     );
 
-    const data =
-      await response.json();
+    if (!confirmed) return;
 
-    if (!response.ok) {
-      throw new Error(
-        data?.message ||
+    try {
+      setIsDeleting(record._id);
+
+      const response = await fetch(
+        `/api/attendence/${record._id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message ||
           data?.error ||
           "Failed to delete attendance"
+        );
+      }
+
+      setRecords((current) =>
+        current.filter(
+          (item) =>
+            item._id !== record._id
+        )
       );
-    }
 
-    setRecords((current) =>
-      current.filter(
-        (item) =>
-          item._id !== record._id
-      )
-    );
+      alert(
+        "Attendance deleted successfully."
+      );
+    } catch (error: any) {
+      console.error(
+        "Delete attendance error:",
+        error
+      );
 
-    alert(
-      "Attendance deleted successfully."
-    );
-  } catch (error: any) {
-    console.error(
-      "Delete attendance error:",
-      error
-    );
-
-    alert(
-      error?.message ||
+      alert(
+        error?.message ||
         "Failed to delete attendance"
-    );
-  } finally {
-    setIsDeleting(null);
-  }
-};
+      );
+    } finally {
+      setIsDeleting(null);
+    }
+  };
 
   // ============================================================
   // UI
@@ -1064,11 +1063,10 @@ const deleteAttendance = async (
                     null
                   );
                 }}
-                className={`px-6 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 ${
-                  activeTab === "all"
-                    ? "border-indigo-600 text-indigo-600 bg-indigo-50/50"
-                    : "border-transparent text-slate-500 hover:bg-slate-50"
-                }`}
+                className={`px-6 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 ${activeTab === "all"
+                  ? "border-indigo-600 text-indigo-600 bg-indigo-50/50"
+                  : "border-transparent text-slate-500 hover:bg-slate-50"
+                  }`}
               >
                 All Employees (
                 {employees.length})
@@ -1095,11 +1093,10 @@ const deleteAttendance = async (
                           null
                         );
                       }}
-                      className={`px-6 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 capitalize ${
-                        activeTab === role
-                          ? "border-indigo-600 text-indigo-600 bg-indigo-50/50"
-                          : "border-transparent text-slate-500 hover:bg-slate-50"
-                      }`}
+                      className={`px-6 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 capitalize ${activeTab === role
+                        ? "border-indigo-600 text-indigo-600 bg-indigo-50/50"
+                        : "border-transparent text-slate-500 hover:bg-slate-50"
+                        }`}
                     >
                       {role.replace(
                         "-",
@@ -1195,7 +1192,7 @@ const deleteAttendance = async (
                 <div className="divide-y divide-slate-100 overflow-y-auto flex-1">
 
                   {filteredEmployees.length ===
-                  0 ? (
+                    0 ? (
 
                     <div className="p-8 text-center text-slate-400 text-sm">
                       No employees
@@ -1219,30 +1216,28 @@ const deleteAttendance = async (
                               user
                             )
                           }
-                          className={`w-full text-left px-5 py-4 hover:bg-slate-50 transition-all group relative ${
-                            selectedEmployee?._id ===
+                          className={`w-full text-left px-5 py-4 hover:bg-slate-50 transition-all group relative ${selectedEmployee?._id ===
                             user._id
-                              ? "bg-indigo-50/60"
-                              : ""
-                          }`}
+                            ? "bg-indigo-50/60"
+                            : ""
+                            }`}
                         >
 
                           {selectedEmployee?._id ===
                             user._id && (
-                            <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-600 rounded-r" />
-                          )}
+                              <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-600 rounded-r" />
+                            )}
 
                           <div className="flex justify-between items-start">
 
                             <div>
 
                               <div
-                                className={`font-medium ${
-                                  selectedEmployee?._id ===
+                                className={`font-medium ${selectedEmployee?._id ===
                                   user._id
-                                    ? "text-indigo-700"
-                                    : "text-slate-900"
-                                }`}
+                                  ? "text-indigo-700"
+                                  : "text-slate-900"
+                                  }`}
                               >
                                 {
                                   user.name
@@ -1274,7 +1269,7 @@ const deleteAttendance = async (
                               {count}{" "}
                               record
                               {count >
-                              1
+                                1
                                 ? "s"
                                 : ""}
                             </span>
@@ -1376,7 +1371,7 @@ const deleteAttendance = async (
                     <div className="overflow-auto flex-1">
 
                       {employeeRecords.length ===
-                      0 ? (
+                        0 ? (
 
                         <div className="text-center py-20 text-slate-400">
                           No attendance
@@ -1400,7 +1395,7 @@ const deleteAttendance = async (
                                 "Late",
                                 "Lunch",
                                 "Remarks",
-                                 "Actions",
+                                "Actions",
                               ].map(
                                 (
                                   heading
@@ -1478,12 +1473,12 @@ const deleteAttendance = async (
 
                                   <td className="px-4 py-3 text-xs whitespace-nowrap">
                                     {record.lunchStart ||
-                                    record.lunchEnd
+                                      record.lunchEnd
                                       ? `${formatTime(
-                                          record.lunchStart
-                                        )} - ${formatTime(
-                                          record.lunchEnd
-                                        )}`
+                                        record.lunchStart
+                                      )} - ${formatTime(
+                                        record.lunchEnd
+                                      )}`
                                       : "—"}
                                   </td>
 
@@ -1493,42 +1488,42 @@ const deleteAttendance = async (
                                   </td>
 
                                   <td className="px-4 py-3">
-  <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2">
 
-    <button
-      type="button"
-      onClick={() =>
-        openEditModal(record)
-      }
-      disabled={
-        isDeleting === record._id
-      }
-      className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 transition disabled:opacity-50"
-      title="Edit attendance"
-    >
-      <Pencil className="w-4 h-4" />
-    </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          openEditModal(record)
+                                        }
+                                        disabled={
+                                          isDeleting === record._id
+                                        }
+                                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 transition disabled:opacity-50"
+                                        title="Edit attendance"
+                                      >
+                                        <Pencil className="w-4 h-4" />
+                                      </button>
 
-    <button
-      type="button"
-      onClick={() =>
-        deleteAttendance(record)
-      }
-      disabled={
-        isDeleting === record._id
-      }
-      className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition disabled:opacity-50"
-      title="Delete attendance"
-    >
-      {isDeleting === record._id ? (
-        <Loader2 className="w-4 h-4 animate-spin" />
-      ) : (
-        <Trash2 className="w-4 h-4" />
-      )}
-    </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          deleteAttendance(record)
+                                        }
+                                        disabled={
+                                          isDeleting === record._id
+                                        }
+                                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition disabled:opacity-50"
+                                        title="Delete attendance"
+                                      >
+                                        {isDeleting === record._id ? (
+                                          <Loader2 className="w-4 h-4 animate-spin" />
+                                        ) : (
+                                          <Trash2 className="w-4 h-4" />
+                                        )}
+                                      </button>
 
-  </div>
-</td>
+                                    </div>
+                                  </td>
 
                                 </tr>
 
@@ -1647,8 +1642,8 @@ const deleteAttendance = async (
                         setSortBy(
                           event.target
                             .value as
-                            | "employee"
-                            | "role"
+                          | "employee"
+                          | "role"
                         )
                       }
                       className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1688,12 +1683,11 @@ const deleteAttendance = async (
                           "all"
                         )
                       }
-                      className={`flex-1 rounded-lg border p-3 text-left ${
-                        downloadSelection ===
+                      className={`flex-1 rounded-lg border p-3 text-left ${downloadSelection ===
                         "all"
-                          ? "border-indigo-500 bg-indigo-50"
-                          : "border-slate-200"
-                      }`}
+                        ? "border-indigo-500 bg-indigo-50"
+                        : "border-slate-200"
+                        }`}
                     >
 
                       <div className="font-semibold">
@@ -1714,12 +1708,11 @@ const deleteAttendance = async (
                           "selected"
                         )
                       }
-                      className={`flex-1 rounded-lg border p-3 text-left ${
-                        downloadSelection ===
+                      className={`flex-1 rounded-lg border p-3 text-left ${downloadSelection ===
                         "selected"
-                          ? "border-indigo-500 bg-indigo-50"
-                          : "border-slate-200"
-                      }`}
+                        ? "border-indigo-500 bg-indigo-50"
+                        : "border-slate-200"
+                        }`}
                     >
 
                       <div className="font-semibold">
@@ -1784,7 +1777,7 @@ const deleteAttendance = async (
                     <div className="border rounded-lg max-h-64 overflow-y-auto">
 
                       {downloadEmployees.length ===
-                      0 ? (
+                        0 ? (
 
                         <div className="p-8 text-center text-sm text-slate-400">
                           No employees found
@@ -1900,23 +1893,21 @@ const deleteAttendance = async (
                               option.value
                             )
                           }
-                          className={`text-left p-3 rounded-lg border text-sm ${
-                            reportType ===
+                          className={`text-left p-3 rounded-lg border text-sm ${reportType ===
                             option.value
-                              ? "border-indigo-500 bg-indigo-50 text-indigo-700"
-                              : "border-slate-200 hover:bg-slate-50"
-                          }`}
+                            ? "border-indigo-500 bg-indigo-50 text-indigo-700"
+                            : "border-slate-200 hover:bg-slate-50"
+                            }`}
                         >
 
                           <span className="inline-flex items-center gap-2">
 
                             <span
-                              className={`w-4 h-4 rounded-full border-2 ${
-                                reportType ===
+                              className={`w-4 h-4 rounded-full border-2 ${reportType ===
                                 option.value
-                                  ? "border-indigo-600"
-                                  : "border-slate-300"
-                              }`}
+                                ? "border-indigo-600"
+                                : "border-slate-300"
+                                }`}
                             />
 
                             {
@@ -1988,365 +1979,365 @@ const deleteAttendance = async (
     EDIT ATTENDANCE MODAL
 ====================================================== */}
 
-{editingRecord && (
-  <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
+        {editingRecord && (
+          <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
 
-    <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden">
+            <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden">
 
-      {/* HEADER */}
+              {/* HEADER */}
 
-      <div className="px-6 py-4 border-b flex items-center justify-between">
+              <div className="px-6 py-4 border-b flex items-center justify-between">
 
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Edit Attendance
-          </h2>
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">
+                    Edit Attendance
+                  </h2>
 
-          <p className="text-sm text-slate-500 mt-1">
-            {editingRecord.userId?.name}
-            {" · "}
-            {formatDate(
-              editingRecord.date
-            )}
-          </p>
-        </div>
+                  <p className="text-sm text-slate-500 mt-1">
+                    {editingRecord.userId?.name}
+                    {" · "}
+                    {formatDate(
+                      editingRecord.date
+                    )}
+                  </p>
+                </div>
 
-        <button
-          type="button"
-          onClick={closeEditModal}
-          disabled={isSaving}
-          className="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-50"
-        >
-          <X className="w-5 h-5" />
-        </button>
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  disabled={isSaving}
+                  className="p-2 rounded-lg hover:bg-slate-100 disabled:opacity-50"
+                >
+                  <X className="w-5 h-5" />
+                </button>
 
-      </div>
+              </div>
 
-      {/* BODY */}
+              {/* BODY */}
 
-      <div className="p-6">
+              <div className="p-6">
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-          {/* LOGIN */}
+                  {/* LOGIN */}
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Login Time
-            </label>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      Login Time
+                    </label>
 
-            <input
-              type="datetime-local"
-              value={
-                editForm.loggingTime
-              }
-              onChange={(e) =>
-                updateEditField(
-                  "loggingTime",
-                  e.target.value
-                )
-              }
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+                    <input
+                      type="datetime-local"
+                      value={
+                        editForm.loggingTime
+                      }
+                      onChange={(e) =>
+                        updateEditField(
+                          "loggingTime",
+                          e.target.value
+                        )
+                      }
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  {/* LOGOUT */}
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      Logout Time
+                    </label>
+
+                    <input
+                      type="datetime-local"
+                      value={
+                        editForm.logoutTime
+                      }
+                      onChange={(e) =>
+                        updateEditField(
+                          "logoutTime",
+                          e.target.value
+                        )
+                      }
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  {/* LUNCH START */}
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      Lunch Start
+                    </label>
+
+                    <input
+                      type="datetime-local"
+                      value={
+                        editForm.lunchStart
+                      }
+                      onChange={(e) =>
+                        updateEditField(
+                          "lunchStart",
+                          e.target.value
+                        )
+                      }
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  {/* LUNCH END */}
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      Lunch End
+                    </label>
+
+                    <input
+                      type="datetime-local"
+                      value={
+                        editForm.lunchEnd
+                      }
+                      onChange={(e) =>
+                        updateEditField(
+                          "lunchEnd",
+                          e.target.value
+                        )
+                      }
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  {/* STATUS */}
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      Status
+                    </label>
+
+                    <select
+                      value={
+                        editForm.status
+                      }
+                      onChange={(e) =>
+                        updateEditField(
+                          "status",
+                          e.target.value
+                        )
+                      }
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="present">
+                        Present
+                      </option>
+
+                      <option value="absent">
+                        Absent
+                      </option>
+
+                      <option value="half-day">
+                        Half Day
+                      </option>
+
+                      <option value="office-off">
+                        Office Off
+                      </option>
+
+                      <option value="weekly-off">
+                        Weekly Off
+                      </option>
+
+                      <option value="holiday">
+                        Holiday
+                      </option>
+
+                      <option value="leave">
+                        Leave
+                      </option>
+                    </select>
+                  </div>
+
+                  {/* REMARKS */}
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      Remarks
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        editForm.remarks
+                      }
+                      onChange={(e) =>
+                        updateEditField(
+                          "remarks",
+                          e.target.value
+                        )
+                      }
+                      placeholder="Enter remarks..."
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                </div>
+
+              </div>
+
+              {/* FOOTER */}
+
+              <div className="px-6 py-4 border-t bg-slate-50 flex justify-end gap-3">
+
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  disabled={isSaving}
+                  className="px-5 py-2.5 border border-slate-300 rounded-lg font-medium text-slate-700 hover:bg-white disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={
+                    saveAttendance
+                  }
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold disabled:opacity-60"
+                >
+
+                  {isSaving && (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  )}
+
+                  {isSaving
+                    ? "Saving..."
+                    : "Save Changes"}
+
+                </button>
+
+              </div>
+
+            </div>
+
           </div>
+        )}
 
-          {/* LOGOUT */}
+        {markModalOpen && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Mark Attendance
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Mark Half Day, Office Off, Weekly Off, Present or Absent
+                  </p>
+                </div>
+                <button
+                  onClick={() => setMarkModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 text-xl leading-none"
+                >
+                  ×
+                </button>
+              </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Logout Time
-            </label>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    Employee
+                  </label>
+                  <select
+                    value={markForm.userId}
+                    onChange={(e) =>
+                      setMarkForm((prev) => ({ ...prev, userId: e.target.value }))
+                    }
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  >
+                    <option value="">Select Employee</option>
+                    <option value="__all__">All Loaded Employees ({employees.length})</option>
+                    {employees.map((emp) => (
+                      <option key={emp.user._id} value={emp.user._id}>
+                        {emp.user.name} ({emp.user.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <input
-              type="datetime-local"
-              value={
-                editForm.logoutTime
-              }
-              onChange={(e) =>
-                updateEditField(
-                  "logoutTime",
-                  e.target.value
-                )
-              }
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    value={markForm.date}
+                    onChange={(e) =>
+                      setMarkForm((prev) => ({ ...prev, date: e.target.value }))
+                    }
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    Status
+                  </label>
+                  <select
+                    value={markForm.status}
+                    onChange={(e) =>
+                      setMarkForm((prev) => ({
+                        ...prev,
+                        status: e.target.value as typeof prev.status,
+                      }))
+                    }
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  >
+                    <option value="half-day">Half Day</option>
+                    <option value="office-off">Office Off</option>
+                    <option value="weekly-off">Weekly Off</option>
+                    <option value="holiday">Holiday</option>
+                    <option value="present">Present</option>
+                    <option value="absent">Absent</option>
+                    <option value="leave">Leave</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    Remarks (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={markForm.remarks}
+                    onChange={(e) =>
+                      setMarkForm((prev) => ({ ...prev, remarks: e.target.value }))
+                    }
+                    placeholder="e.g. Half day or special office off"
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
+                <button
+                  onClick={() => setMarkModalOpen(false)}
+                  disabled={markSubmitting}
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleQuickMarkAttendance}
+                  disabled={markSubmitting}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+                >
+                  {markSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {markSubmitting ? "Marking..." : "Mark Attendance"}
+                </button>
+              </div>
+            </div>
           </div>
-
-          {/* LUNCH START */}
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Lunch Start
-            </label>
-
-            <input
-              type="datetime-local"
-              value={
-                editForm.lunchStart
-              }
-              onChange={(e) =>
-                updateEditField(
-                  "lunchStart",
-                  e.target.value
-                )
-              }
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          {/* LUNCH END */}
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Lunch End
-            </label>
-
-            <input
-              type="datetime-local"
-              value={
-                editForm.lunchEnd
-              }
-              onChange={(e) =>
-                updateEditField(
-                  "lunchEnd",
-                  e.target.value
-                )
-              }
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          {/* STATUS */}
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Status
-            </label>
-
-            <select
-              value={
-                editForm.status
-              }
-              onChange={(e) =>
-                updateEditField(
-                  "status",
-                  e.target.value
-                )
-              }
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="present">
-                Present
-              </option>
-
-              <option value="absent">
-                Absent
-              </option>
-
-              <option value="half-day">
-                Half Day
-              </option>
-
-              <option value="office-off">
-                Office Off
-              </option>
-
-              <option value="weekly-off">
-                Weekly Off
-              </option>
-
-              <option value="holiday">
-                Holiday
-              </option>
-
-              <option value="leave">
-                Leave
-              </option>
-            </select>
-          </div>
-
-          {/* REMARKS */}
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Remarks
-            </label>
-
-            <input
-              type="text"
-              value={
-                editForm.remarks
-              }
-              onChange={(e) =>
-                updateEditField(
-                  "remarks",
-                  e.target.value
-                )
-              }
-              placeholder="Enter remarks..."
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-        </div>
-
-      </div>
-
-      {/* FOOTER */}
-
-      <div className="px-6 py-4 border-t bg-slate-50 flex justify-end gap-3">
-
-        <button
-          type="button"
-          onClick={closeEditModal}
-          disabled={isSaving}
-          className="px-5 py-2.5 border border-slate-300 rounded-lg font-medium text-slate-700 hover:bg-white disabled:opacity-50"
-        >
-          Cancel
-        </button>
-
-        <button
-          type="button"
-          onClick={
-            saveAttendance
-          }
-          disabled={isSaving}
-          className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold disabled:opacity-60"
-        >
-
-          {isSaving && (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          )}
-
-          {isSaving
-            ? "Saving..."
-            : "Save Changes"}
-
-        </button>
-
-      </div>
-
-    </div>
-
-  </div>
-)}
-
-{markModalOpen && (
-  <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-        <div>
-          <h3 className="text-lg font-bold text-slate-900">
-            Mark Attendance
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Mark Half Day, Office Off, Weekly Off, Present or Absent
-          </p>
-        </div>
-        <button
-          onClick={() => setMarkModalOpen(false)}
-          className="text-slate-400 hover:text-slate-700 text-xl leading-none"
-        >
-          ×
-        </button>
-      </div>
-
-      <div className="p-6 space-y-4">
-        <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-            Employee
-          </label>
-          <select
-            value={markForm.userId}
-            onChange={(e) =>
-              setMarkForm((prev) => ({ ...prev, userId: e.target.value }))
-            }
-            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-          >
-            <option value="">Select Employee</option>
-            <option value="__all__">All Loaded Employees ({employees.length})</option>
-            {employees.map((emp) => (
-              <option key={emp.user._id} value={emp.user._id}>
-                {emp.user.name} ({emp.user.role})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-            Date
-          </label>
-          <input
-            type="date"
-            value={markForm.date}
-            onChange={(e) =>
-              setMarkForm((prev) => ({ ...prev, date: e.target.value }))
-            }
-            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-            Status
-          </label>
-          <select
-            value={markForm.status}
-            onChange={(e) =>
-              setMarkForm((prev) => ({
-                ...prev,
-                status: e.target.value as typeof prev.status,
-              }))
-            }
-            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-          >
-            <option value="half-day">Half Day</option>
-            <option value="office-off">Office Off</option>
-            <option value="weekly-off">Weekly Off</option>
-            <option value="holiday">Holiday</option>
-            <option value="present">Present</option>
-            <option value="absent">Absent</option>
-            <option value="leave">Leave</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-            Remarks (optional)
-          </label>
-          <input
-            type="text"
-            value={markForm.remarks}
-            onChange={(e) =>
-              setMarkForm((prev) => ({ ...prev, remarks: e.target.value }))
-            }
-            placeholder="e.g. Half day or special office off"
-            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
-        <button
-          onClick={() => setMarkModalOpen(false)}
-          disabled={markSubmitting}
-          className="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={handleQuickMarkAttendance}
-          disabled={markSubmitting}
-          className="inline-flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
-        >
-          {markSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-          {markSubmitting ? "Marking..." : "Mark Attendance"}
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+        )}
 
       </div>
     </div>

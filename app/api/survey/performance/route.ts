@@ -15,6 +15,7 @@ import Auth from "@/models/Auth";
 import Team from "@/models/Team";
 
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
 
 
@@ -62,13 +63,15 @@ const TEAM_LEAD_ROLES = new Set(["teamlead"]);
 
 const FULL_ACCESS_ROLES = new Set([
 
-  "hr",
+  "superadmin",
 
-  "admin",
+  "hr",
 
-  "seniorteamlead",
+  "admin",
 
-  "dataqualityanalyst",
+  "seniorteamlead",
+
+  "dataqualityanalyst",
 
 ]);
 
@@ -228,7 +231,13 @@ export async function GET(request: NextRequest) {
 
       // Include all users here so historical survey submissions for deleted
       // accounts remain counted in monthly totals and performance reports.
-      const users = await Auth.find({})
+      const users = await Auth.find(
+        applyCompanyScope(
+          {} as Record<string, any>,
+          currentUser,
+          searchParams.get("companyId")
+        )
+      )
         .select("_id")
         .lean();
 

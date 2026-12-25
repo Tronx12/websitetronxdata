@@ -847,7 +847,7 @@ export async function PUT(
     // --------------------------------------------------------
     const reviewer =
       await Auth.findById(reviewedBy).select(
-        "name email role workingShift"
+        "name email role workingShift companyId"
       );
 
     if (!reviewer) {
@@ -880,6 +880,7 @@ export async function PUT(
       "senior-team-lead",
       "hr",
       "admin",
+      "super-admin",
     ];
 
     if (
@@ -912,6 +913,25 @@ export async function PUT(
         },
         { status: 404 }
       );
+    }
+
+    if (reviewerRole !== "super-admin") {
+      const requesterUser: any = await Auth.findById(requestDoc.userId)
+        .select("companyId")
+        .lean();
+      if (
+        !reviewer.companyId ||
+        !requesterUser?.companyId ||
+        String(reviewer.companyId) !== String(requesterUser.companyId)
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Forbidden: request belongs to a different company",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // --------------------------------------------------------

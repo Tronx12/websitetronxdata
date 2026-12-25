@@ -436,6 +436,7 @@ export async function GET(request: NextRequest) {
 
     else if (
       [
+        "superadmin",
         "admin",
         "hr",
         "dataqualityanalyst",

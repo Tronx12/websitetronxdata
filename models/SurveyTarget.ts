@@ -13,6 +13,13 @@ const SurveyTargetSchema = new Schema(
       index: true,
     },
 
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
+    },
+
     month: {
       type: String,
       required: true,

@@ -1,19 +1,24 @@
 // app/api/auth/users/route.ts
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
-const allowedRoles = ["admin", "hr", "team-lead","senior-teamlead","data-quality-analyst"];
+const allowedRoles = [
+  "super-admin",
+  "admin",
+  "hr",
+  "team-lead",
+  "senior-teamlead",
+  "data-quality-analyst",
+];
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-
-    console.log("===== USERS API USER =====");
-    console.log(user);
 
     // Authentication check
     if (!user?.userId) {
@@ -39,8 +44,17 @@ export async function GET() {
 
     await connectDB();
 
-    const users = await Auth.find({ isDeleted: { $ne: true } })
+    const { searchParams } = new URL(req.url);
+    const requestedCompanyId = searchParams.get("companyId");
+    const query = applyCompanyScope(
+      { isDeleted: { $ne: true } } as Record<string, any>,
+      user,
+      requestedCompanyId
+    );
+
+    const users = await Auth.find(query)
       .select("-password")
+      .populate("companyId", "name code slug")
       .sort({ createdAt: -1 })
       .lean();
 

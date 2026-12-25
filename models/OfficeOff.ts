@@ -48,6 +48,8 @@ export interface IOfficeOff extends Document {
 
   updatedBy?: mongoose.Types.ObjectId | null;
 
+  companyId?: mongoose.Types.ObjectId | null;
+
   createdAt: Date;
 
   updatedAt: Date;
@@ -138,6 +140,13 @@ const OfficeOffSchema =
       isActive: {
         type: Boolean,
         default: true,
+        index: true,
+      },
+
+      companyId: {
+        type: Schema.Types.ObjectId,
+        ref: "Company",
+        default: null,
         index: true,
       },
 

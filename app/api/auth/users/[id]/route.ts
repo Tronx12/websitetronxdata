@@ -383,6 +383,7 @@ import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
+import { canAccessCompany, isSuperAdmin } from "@/lib/tenant";
 
 /* =========================================================
    TYPES
@@ -398,6 +399,7 @@ type Params = {
 
 // Roles allowed to access User Management
 const USER_MANAGEMENT_ROLES = [
+  "super-admin",
   "admin",
   "hr",
   "team-lead",
@@ -405,6 +407,7 @@ const USER_MANAGEMENT_ROLES = [
 
 // ALL roles supported by Auth schema + frontend
 const ALL_USER_ROLES = [
+  "super-admin",
   "admin",
   "hr",
   "team-lead",
@@ -530,6 +533,16 @@ export async function GET(
       );
     }
 
+    if (!canAccessCompany(auth.user, (user as any).companyId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: user belongs to a different company",
+        },
+        { status: 403 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
       data: user,
@@ -626,6 +639,7 @@ export async function PATCH(
       "workingShift",
       "role",
       "isActive",
+      "companyId",
     ] as const;
 
     const updateData: Record<string, any> = {};
@@ -739,8 +753,8 @@ export async function PATCH(
 
     if (updateData.role !== undefined) {
 
-      // Only ADMIN can change roles
-      if (authUser.role !== "admin") {
+      // Only ADMIN or SUPER ADMIN can change roles
+      if (authUser.role !== "admin" && authUser.role !== "super-admin") {
         return NextResponse.json(
           {
             success: false,
@@ -764,6 +778,21 @@ export async function PATCH(
           },
           { status: 400 }
         );
+      }
+    }
+
+    if (updateData.companyId !== undefined) {
+      if (!isSuperAdmin(authUser)) {
+        delete updateData.companyId;
+      } else if (updateData.companyId && !mongoose.Types.ObjectId.isValid(updateData.companyId)) {
+        return NextResponse.json(
+          { success: false, message: "Invalid company ID" },
+          { status: 400 }
+        );
+      } else {
+        updateData.companyId = updateData.companyId
+          ? new mongoose.Types.ObjectId(updateData.companyId)
+          : null;
       }
     }
 
@@ -945,10 +974,10 @@ export async function DELETE(
     const authUser = auth.user;
 
     // -------------------------------------------------------
-    // Only admin can delete
+    // Only admin or super-admin can delete
     // -------------------------------------------------------
 
-    if (authUser.role !== "admin") {
+    if (authUser.role !== "admin" && authUser.role !== "super-admin") {
       return NextResponse.json(
         {
           success: false,
@@ -1008,6 +1037,16 @@ export async function DELETE(
           message: "User not found or already deleted",
         },
         { status: 404 }
+      );
+    }
+
+    if (!canAccessCompany(authUser, user.companyId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: user belongs to a different company",
+        },
+        { status: 403 }
       );
     }
 

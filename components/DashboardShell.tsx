@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "./Sidebar";
+import { CompanySwitcher } from "./CompanySwitcher";
 import { isRouteAllowedForRole, ROLE_REDIRECT, type UserRole } from "../types/role";
 
 interface DashboardShellProps {
@@ -43,6 +44,7 @@ export function DashboardShell({ role, email,name, children }: DashboardShellPro
         className={`flex-1 ml-0 ${isCollapsed ? "md:ml-16" : "md:ml-64"} bg-gray-50 transition-all duration-300 min-h-screen overflow-auto`}
       >
         <div className="p-6">
+          {role === "super-admin" && <CompanySwitcher />}
           {!isAllowed ? (
             <div className="flex flex-col items-center justify-center min-h-[50vh] text-center">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">

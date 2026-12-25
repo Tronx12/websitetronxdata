@@ -341,7 +341,7 @@ export async function POST(
      * Admin does not need leave approval.
      */
 
-    if (role === "admin") {
+    if (role === "admin" || role === "super-admin") {
       return NextResponse.json(
         {
           success: false,
@@ -672,6 +672,8 @@ export async function POST(
     const leave =
       await Leave.create({
         employeeId: user._id,
+
+        companyId: user.companyId || null,
 
         employeeName:
           user.name || "",

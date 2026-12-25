@@ -73,6 +73,7 @@ async function handleBulkDelete(req: NextRequest) {
     const role = normalizeRole(currentUser.role);
 
     const canDeleteAny =
+      role === "superadmin" ||
       role === "admin" ||
       role === "hr" ||
       role === "seniorteamlead";

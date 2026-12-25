@@ -8,6 +8,13 @@ const missingAttendanceRequestSchema = new mongoose.Schema(
       required: true,
     },
 
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
+    },
+
     // The date for which attendance is missing
     date: {
       type: Date,

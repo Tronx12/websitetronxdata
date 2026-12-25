@@ -85,6 +85,13 @@ const LeaveSchema = new Schema(
       index: true,
     },
 
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
+    },
+
     employeeName: {
       type: String,
       required: true,

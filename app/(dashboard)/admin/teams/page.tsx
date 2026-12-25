@@ -5,8 +5,8 @@ import TeamsPageClient from "@/components/teams/TeamsPageClient";
 export default async function TeamsPage() {
   const user = await getCurrentUser();
 
-  // Only admin & hr can manage teams
-  if (!user || !["admin", "hr"].includes(user.role)) {
+  // Only super-admin, admin & hr can manage teams
+  if (!user || !["super-admin", "admin", "hr"].includes(user.role)) {
     redirect("/unauthorized"); // or "/login"
   }
 

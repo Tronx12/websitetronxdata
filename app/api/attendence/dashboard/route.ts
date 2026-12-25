@@ -396,8 +396,9 @@ import OfficeSettings from "@/models/OfficeSettings";
 import WeeklyOffPolicy from "@/models/WeeklyOffPolicy";
 import Shift from "@/models/Shift";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
-const ALLOWED_ROLES = ["admin", "hr", "team-lead", "senior-teamlead","data-quality-analyst"];
+const ALLOWED_ROLES = ["super-admin", "admin", "hr", "team-lead", "senior-teamlead","data-quality-analyst"];
 
 // Lunch allowed per person (minutes)
 const LUNCH_LIMIT_MINUTES = 35;
@@ -609,7 +610,13 @@ export async function GET(request: NextRequest) {
     // so shift-wise stats stay correct for both shifts)
     // =====================================================
 
-    const employees = (await Auth.find({ isActive: true })
+    const employees = (await Auth.find(
+      applyCompanyScope(
+        { isActive: true, isDeleted: { $ne: true } } as Record<string, any>,
+        currentUser,
+        request.nextUrl.searchParams.get("companyId")
+      )
+    )
       .select("_id name email employeeId role workingShift teamId shiftId isActive")
       .lean()) as any[];
 

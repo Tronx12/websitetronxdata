@@ -162,8 +162,11 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import MissingAttendanceRequest from "@/models/missing-attendance";
 import Attendance from "@/models/Attendance";
+import Auth from "@/models/Auth";
 import { connectDB } from "@/config/db";
 import { createAuditLog } from "@/lib/auditLog";
+import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 import {
   istDayRangeUtc,
   normalizeToISTDateKey,
@@ -186,7 +189,41 @@ export async function GET(request: NextRequest) {
 
     const filter: any = {};
 
-    if (userId) {
+    const currentUser = await getCurrentUser();
+    if (!currentUser?.userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const requestedCompanyId = searchParams.get("companyId");
+    const shouldScopeByCompany =
+      currentUser.role !== "super-admin" ||
+      Boolean(currentUser.activeCompanyId) ||
+      Boolean(requestedCompanyId && requestedCompanyId !== "all");
+
+    if (shouldScopeByCompany) {
+      const companyUsers = await Auth.find(
+        applyCompanyScope(
+          {} as Record<string, any>,
+          currentUser,
+          requestedCompanyId
+        )
+      )
+        .select("_id")
+        .lean();
+      const companyUserIds = companyUsers.map((u: any) => String(u._id));
+
+      if (userId) {
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+          return NextResponse.json({ error: "Invalid userId" }, { status: 400 });
+        }
+        if (!companyUserIds.includes(userId)) {
+          return NextResponse.json([]);
+        }
+        filter.userId = userId;
+      } else {
+        filter.userId = { $in: companyUsers.map((u: any) => u._id) };
+      }
+    } else if (userId) {
       if (!mongoose.Types.ObjectId.isValid(userId)) {
         return NextResponse.json({ error: "Invalid userId" }, { status: 400 });
       }
@@ -341,8 +378,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const requester = await Auth.findById(userId)
+      .select("companyId")
+      .lean();
+
     const newRequest = await MissingAttendanceRequest.create({
       userId,
+      companyId: (requester as any)?.companyId || null,
       date: targetDate,
       requestedLoggingTime: loggingTime,
       requestedLogoutTime: logoutTime,

@@ -70,7 +70,7 @@ export async function GET(
 
     const isOwner = leaveEmployeeId === user._id.toString();
     const isApprover = canApproveLeave(leave.employeeRole, role);
-    const isAdminOrHR = ["admin", "hr"].includes(role);
+    const isAdminOrHR = ["super-admin", "admin", "hr"].includes(role);
 
     if (!isOwner && !isApprover && !isAdminOrHR) {
       return NextResponse.json(

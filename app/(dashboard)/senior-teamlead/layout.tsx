@@ -14,8 +14,8 @@ export default async function SeniorTeamLeadLayout({
     redirect("/login");
   }
 
-  // Only senior-teamlead and admin roles are authorized to access this section
-  if (user.role !== "senior-teamlead" && user.role !== "admin") {
+  // Only senior-teamlead, admin, and super-admin roles are authorized to access this section
+  if (user.role !== "senior-teamlead" && user.role !== "admin" && user.role !== "super-admin") {
     redirect(ROLE_REDIRECT[user.role] ?? "/unauthorized");
   }
 

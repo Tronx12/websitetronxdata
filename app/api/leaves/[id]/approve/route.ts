@@ -23,6 +23,7 @@ const ROLE_TO_AUDIT_LEVEL: Record<string, "TEAM_LEAD" | "SENIOR_TEAMLEAD" | "HR"
   "senior-teamlead": "SENIOR_TEAMLEAD",
   hr: "HR",
   admin: "ADMIN",
+  "super-admin": "ADMIN",
 };
 
 export async function POST(

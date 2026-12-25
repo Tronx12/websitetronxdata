@@ -405,6 +405,7 @@ export async function GET(req: NextRequest) {
     // ========================================================
 
     const allowedRoles = [
+      "superadmin",
       "admin",
       "hr",
       "teamlead",

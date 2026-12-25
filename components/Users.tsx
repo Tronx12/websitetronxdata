@@ -25,13 +25,20 @@ interface UserData {
   _id: string;
   name: string;
   email: string;
-  role: "admin" | "hr" | "team-lead" | "survey-tester" |"senior-teamlead" | "data-quality-analyst";
+  role: "admin" | "hr" | "team-lead" | "survey-tester" |"senior-teamlead" | "data-quality-analyst" | "super-admin";
   phoneNumber?: string;
   workingShift?: "day" | "night";
   employeeId?: string;
+  companyId?: string | { _id: string; name: string; code: string } | null;
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+interface CompanyOption {
+  _id: string;
+  name: string;
+  code: string;
 }
 
 interface ApiResponse<T> {
@@ -42,6 +49,7 @@ interface ApiResponse<T> {
 }
 
 const roleLabels: Record<UserData["role"], string> = {
+  "super-admin": "Super Admin",
   admin: "Admin",
   hr: "HR",
   "team-lead": "Team Lead",
@@ -60,6 +68,9 @@ const roleLabels: Record<UserData["role"], string> = {
 // };
 
 const roleColors: Record<UserData["role"], string> = {
+  "super-admin":
+    "bg-slate-900 text-white dark:bg-slate-700 dark:text-slate-100",
+
   admin:
     "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
 
@@ -117,8 +128,44 @@ export default function AdminUsersPage({
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
 
   // Add/Edit form
-  const [formData, setFormData] = useState<Partial<UserData & { password?: string }>>({});
+  const [formData, setFormData] = useState<Partial<UserData & { password?: string; companyId?: string }>>({});
   const [saving, setSaving] = useState(false);
+
+  // Super Admin company selection
+  const [isSuperAdminUser, setIsSuperAdminUser] = useState(false);
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [activeCompanyId, setActiveCompanyId] = useState<string>("");
+
+  useEffect(() => {
+    const loadContext = async () => {
+      try {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        const meJson = await meRes.json();
+        if (meRes.ok && meJson?.data?.role === "super-admin") {
+          setIsSuperAdminUser(true);
+          const [compRes, activeRes] = await Promise.all([
+            fetch("/api/companies", { cache: "no-store" }),
+            fetch("/api/companies/active", { cache: "no-store" }),
+          ]);
+          const compJson = await compRes.json();
+          const activeJson = await activeRes.json();
+          if (compRes.ok && Array.isArray(compJson?.data)) {
+            setCompanies(compJson.data);
+          }
+          if (
+            activeRes.ok &&
+            activeJson?.activeCompanyId &&
+            activeJson.activeCompanyId !== "all"
+          ) {
+            setActiveCompanyId(String(activeJson.activeCompanyId));
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    };
+    loadContext();
+  }, []);
 
   // Fetch users
   const fetchUsers = useCallback(async () => {
@@ -223,6 +270,7 @@ export default function AdminUsersPage({
       role: "survey-tester",
       workingShift: "day",
       employeeId: "",
+      companyId: isSuperAdminUser ? activeCompanyId : undefined,
       isActive: true,
     });
     setIsAddModalOpen(true);
@@ -230,6 +278,10 @@ export default function AdminUsersPage({
 
   const openEditModal = (user: UserData) => {
     setSelectedUser(user);
+    const existingCompanyId =
+      user.companyId && typeof user.companyId === "object"
+        ? user.companyId._id
+        : (user.companyId as string) || "";
     setFormData({
       name: user.name,
       email: user.email,
@@ -237,6 +289,7 @@ export default function AdminUsersPage({
       phoneNumber: user.phoneNumber || "",
       workingShift: user.workingShift || "day",
       employeeId: user.employeeId || "",
+      companyId: existingCompanyId,
       isActive: user.isActive !== undefined ? user.isActive : true,
     });
     setIsEditModalOpen(true);
@@ -633,6 +686,26 @@ export default function AdminUsersPage({
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
                 />
               </div>
+              {isSuperAdminUser && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Company
+                  </label>
+                  <select
+                    name="companyId"
+                    value={(formData.companyId as string) || ""}
+                    onChange={handleFormChange}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                  >
+                    <option value="">Select Company</option>
+                    {companies.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Employee ID
@@ -802,6 +875,29 @@ export default function AdminUsersPage({
             className="w-full px-3.5 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all shadow-sm"
           />
         </div>
+
+        {/* Company (Super Admin only) */}
+        {isSuperAdminUser && (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Company <span className="text-red-500">*</span>
+            </label>
+            <select
+              name="companyId"
+              value={(formData.companyId as string) || ""}
+              onChange={handleFormChange}
+              required
+              className="w-full px-3.5 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all shadow-sm"
+            >
+              <option value="">Select Company</option>
+              {companies.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Employee ID */}
         <div>
@@ -999,6 +1095,26 @@ export default function AdminUsersPage({
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
                 />
               </div>
+              {isSuperAdminUser && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Company
+                  </label>
+                  <select
+                    name="companyId"
+                    value={(formData.companyId as string) || ""}
+                    onChange={handleFormChange}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                  >
+                    <option value="">Select Company</option>
+                    {companies.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Employee ID

@@ -3,6 +3,7 @@ import mongoose, { Schema, Document, Types } from "mongoose";
 export interface ITeam extends Document {
   name: string;
   description?: string;
+  companyId?: Types.ObjectId | null;
   teamLead: Types.ObjectId;
   members: Types.ObjectId[];
   createdBy: Types.ObjectId;
@@ -17,8 +18,13 @@ const teamSchema = new Schema<ITeam>(
       type: String,
       required: [true, "Team name is required"],
       trim: true,
-      unique: true,
       maxlength: 100,
+    },
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
     },
     description: {
       type: String,

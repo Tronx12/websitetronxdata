@@ -24,6 +24,8 @@ export interface IWeeklyOffPolicy
 
   scope: WeeklyOffScope;
 
+  companyId?: mongoose.Types.ObjectId | null;
+
   teamId?: mongoose.Types.ObjectId | null;
 
   employeeId?: mongoose.Types.ObjectId | null;
@@ -66,6 +68,13 @@ const WeeklyOffPolicySchema =
           "employee",
         ],
         required: true,
+      },
+
+      companyId: {
+        type: Schema.Types.ObjectId,
+        ref: "Company",
+        default: null,
+        index: true,
       },
 
       teamId: {

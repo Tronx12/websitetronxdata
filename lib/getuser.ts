@@ -241,6 +241,8 @@ export async function getCurrentUser(): Promise<{
   role: UserRole;
   email: string;
   name?: string;
+  companyId?: string | null;
+  activeCompanyId?: string | null;
 } | null> {
   const cookieStore = await cookies();
 
@@ -259,18 +261,29 @@ export async function getCurrentUser(): Promise<{
     // The JWT only identifies the user. Always read the CURRENT
     // role and active status from MongoDB.
     const user = await Auth.findById(payload.userId)
-      .select("_id name email role isActive isDeleted")
+      .select("_id name email role companyId isActive isDeleted")
       .lean();
 
     if (!user || user.isDeleted === true || user.isActive !== true) {
       return null;
     }
 
+    const rawActiveCompany =
+      user.role === "super-admin"
+        ? cookieStore.get("active_company_id")?.value || null
+        : null;
+    const activeCompanyId =
+      rawActiveCompany && rawActiveCompany !== "all"
+        ? rawActiveCompany
+        : null;
+
     return {
       userId: user._id.toString(),
       role: user.role as UserRole,
       email: user.email,
       name: user.name,
+      companyId: user.companyId ? user.companyId.toString() : null,
+      activeCompanyId,
     };
   } catch {
     // Invalid or expired access token

@@ -905,7 +905,9 @@ export default function SurveyPerformancePage() {
     role === "teamlead" ||
     role === "team_lead" ||
     role === "hr" ||
-    role === "admin";
+    role === "admin" ||
+    role === "superadmin" ||
+    role === "super-admin";
 
   // ==========================================================
   // UI

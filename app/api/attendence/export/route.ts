@@ -859,6 +859,7 @@ import Attendance from "@/models/Attendance";
 import Auth from "@/models/Auth";
 import Team from "@/models/Team";
 import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 import { createAuditLog } from "@/lib/auditLog";
 import { formatLateTime } from "@/lib/shiftValidation";
 
@@ -1641,12 +1642,27 @@ export async function GET(
           : [];
 
     const query: any = {};
+    if (
+      currentUser &&
+      (currentUser.role !== "super-admin" || currentUser.activeCompanyId)
+    ) {
+      const companyUsers = await Auth.find(
+        applyCompanyScope(
+          { isDeleted: { $ne: true } } as Record<string, any>,
+          currentUser
+        )
+      )
+        .select("_id")
+        .lean();
+      query.userId = { $in: companyUsers.map((u: any) => u._id) };
+    }
 
     // ========================================================
     // ADMIN / HR
     // ========================================================
 
     if (
+      role === "super-admin" ||
       role === "admin" ||
       role === "hr"
     ) {

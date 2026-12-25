@@ -1,8 +1,16 @@
 
 
-export type UserRole = "survey-tester" | "team-lead" | "senior-teamlead" | "data-quality-analyst" | "hr" | "admin";
+export type UserRole =
+  | "survey-tester"
+  | "team-lead"
+  | "senior-teamlead"
+  | "data-quality-analyst"
+  | "hr"
+  | "admin"
+  | "super-admin";
 
 export const ROLE_REDIRECT: Record<UserRole, string> = {
+  "super-admin": "/super-admin/companies",
   admin: "/admin/survey-data",
   hr: "/hr/survey-data",
   "team-lead": "/team-lead/survey-data",
@@ -12,6 +20,12 @@ export const ROLE_REDIRECT: Record<UserRole, string> = {
 };
 
 export function isRouteAllowedForRole(pathname: string, role: UserRole): boolean {
+  if (role === "super-admin") {
+    return true;
+  }
+  if (pathname === "/super-admin" || pathname.startsWith("/super-admin/")) {
+    return false;
+  }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return role === "admin";
   }
@@ -43,6 +57,89 @@ export interface SidebarItem {
 
 
 export const SIDEBAR_ITEMS: SidebarItem[] = [
+  // =========================================================
+  // SUPER ADMIN
+  // =========================================================
+
+  {
+    label: "Manage Companies",
+    path: "/super-admin/companies",
+    icon: "Building2",
+    roles: ["super-admin"],
+  },
+  {
+    label: "All Users",
+    path: "/super-admin/users",
+    icon: "UsersRound",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Deleted Users",
+    path: "/admin/deleted-users",
+    icon: "UserX",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Manage Teams",
+    path: "/admin/teams",
+    icon: "Network",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Survey Data",
+    path: "/admin/survey-data",
+    icon: "Database",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Survey Targets",
+    path: "/admin/survey-target",
+    icon: "Target",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Survey Performance",
+    path: "/admin/survey-performance",
+    icon: "BarChart3",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Attendance Dashboard",
+    path: "/admin/attendance/dashboard",
+    icon: "CalendarCog",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Manage Attendance",
+    path: "/admin/attendance",
+    icon: "CalendarCheck",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Office Off Manage",
+    path: "/admin/office-off",
+    icon: "CalendarOff",
+    roles: ["super-admin"],
+  },
+  {
+    label: "IP Whitelist",
+    path: "/admin/ip-whitelist",
+    icon: "ShieldCheck",
+    roles: ["super-admin"],
+  },
+  {
+    label: "Audit Logs",
+    path: "/admin/audit-logs",
+    icon: "ScrollText",
+    roles: ["super-admin"],
+  },
+  {
+    label: "My Profile",
+    path: "/admin/profile",
+    icon: "UserCircle",
+    roles: ["super-admin"],
+  },
+
   // =========================================================
   // SURVEY TESTER
   // =========================================================

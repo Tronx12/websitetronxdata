@@ -99,6 +99,7 @@ export async function GET(req: NextRequest) {
 
     // Role check: admin, seniorteamlead, dataqualityanalyst, teamlead, hr, survey, surveytester, tester
     const allowedRoles = [
+      "superadmin",
       "admin",
       "seniorteamlead",
       "dataqualityanalyst",
@@ -159,6 +160,7 @@ export async function GET(req: NextRequest) {
         filter.createdBy = { $in: memberIds };
       }
     } else if (
+      role === "superadmin" ||
       role === "admin" ||
       role === "hr" ||
       role === "seniorteamlead" ||

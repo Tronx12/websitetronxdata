@@ -4770,6 +4770,7 @@ export async function GET(
      * All data OR selected team.
      */
     else if (
+      role === "superadmin" ||
       role === "seniorteamlead" ||
       role === "dataqualityanalyst" ||
       role === "admin" ||

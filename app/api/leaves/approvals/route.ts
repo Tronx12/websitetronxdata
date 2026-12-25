@@ -4,6 +4,7 @@ import Auth from "@/models/Auth";
 import { connectDB } from "@/config/db";
 import { getCurrentUser } from "@/lib/getuser";
 import { canApproveLeave, normalizeRole } from "@/lib/leaveRules";
+import { applyCompanyScope } from "@/lib/tenant";
 
 /* =========================================================
    GET /api/leaves/approvals
@@ -65,10 +66,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const query: { status?: string } = {};
-    if (status) {
-      query.status = status;
-    }
+    const query: Record<string, any> = applyCompanyScope(
+      status ? { status } : {},
+      currentUser
+    );
 
     const records = await Leave.find(query)
       .populate("employeeId", "name email role teamId")

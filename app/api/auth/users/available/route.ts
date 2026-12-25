@@ -2,13 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import Team from "@/models/Team";
+import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
 export async function GET(req: NextRequest) {
   try {
     await connectDB();
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const role = searchParams.get("role"); // "team-lead" | "survey-tester"
     const excludeTeamId = searchParams.get("excludeTeamId");
+    const requestedCompanyId = searchParams.get("companyId");
 
     if (!role || !["team-lead", "survey-tester"].includes(role)) {
       return NextResponse.json(
@@ -25,7 +36,9 @@ export async function GET(req: NextRequest) {
       assignedQuery.members = { $exists: true };
     }
 
-    const assignedTeams = await Team.find({ isActive: true }).select(
+    const assignedTeams = await Team.find(
+      applyCompanyScope({ isActive: true } as Record<string, any>, currentUser, requestedCompanyId)
+    ).select(
       role === "team-lead" ? "teamLead" : "members"
     );
 
@@ -52,12 +65,18 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const users = await Auth.find({
-      role,
-      _id: { $nin: Array.from(assignedIds) },
-      isDeleted: { $ne: true },
-      isEmailVerified: true, // optional
-    })
+    const users = await Auth.find(
+      applyCompanyScope(
+        {
+          role,
+          _id: { $nin: Array.from(assignedIds) },
+          isDeleted: { $ne: true },
+          isEmailVerified: true, // optional
+        } as Record<string, any>,
+        currentUser,
+        requestedCompanyId
+      )
+    )
       .select("name email phoneNumber workingShift role")
       .sort({ name: 1 });
 

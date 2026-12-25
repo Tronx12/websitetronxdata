@@ -16,6 +16,7 @@ export default async function Page() {
   }
 
   const allowedRoles: UserRole[] = [
+    "super-admin",
     "admin",
     "hr",
     "team-lead",
@@ -25,5 +26,5 @@ export default async function Page() {
     redirect("/unauthorized");
   }
 
-  return <AdminUsersPage canDelete={user.role === "admin"} />;
+  return <AdminUsersPage canDelete={user.role === "admin" || user.role === "super-admin"} />;
 }

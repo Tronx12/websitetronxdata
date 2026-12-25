@@ -9,9 +9,9 @@ export default async function OfficeOffPage() {
     redirect("/login");
   }
 
-  if (!["admin", "hr"].includes(user.role)) {
-  redirect("/login");
-}
+  if (!["super-admin", "admin", "hr"].includes(user.role)) {
+    redirect("/unauthorized");
+  }
 
   return (
     <OfficeOffManagement

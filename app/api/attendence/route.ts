@@ -14,6 +14,8 @@ import {
   syncWeeklyOffAttendance,
   getIstTodayDateString,
 } from "@/lib/syncWeeklyOffAttendance";
+import { getCurrentUser } from "@/lib/getuser";
+import { applyCompanyScope } from "@/lib/tenant";
 
 
 
@@ -84,6 +86,25 @@ export async function GET(request: NextRequest) {
 
     const filter: any = {};
 
+    const currentUser = await getCurrentUser();
+    let companyUserIds: string[] | undefined = undefined;
+    if (
+      currentUser &&
+      (currentUser.role !== "super-admin" || currentUser.activeCompanyId)
+    ) {
+      const companyUsers = await Auth.find(
+        applyCompanyScope({ isDeleted: { $ne: true } } as Record<string, any>, currentUser)
+      )
+        .select("_id")
+        .lean();
+      companyUserIds = companyUsers.map((u: any) => String(u._id));
+      if (!userId) {
+        filter.userId = { $in: companyUsers.map((u: any) => u._id) };
+      } else if (!companyUserIds.includes(userId)) {
+        return NextResponse.json([]);
+      }
+    }
+
     if (userId) {
       if (!mongoose.Types.ObjectId.isValid(userId)) {
         return NextResponse.json({ error: "Invalid userId" }, { status: 400 });
@@ -112,7 +133,11 @@ export async function GET(request: NextRequest) {
         await syncWeeklyOffAttendance({
           startDate: date,
           endDate: date,
-          ...(userId ? { userIds: [userId] } : {}),
+          ...(userId
+            ? { userIds: [userId] }
+            : companyUserIds
+              ? { userIds: companyUserIds }
+              : {}),
         });
       } else if (from) {
         const rangeEnd = to && to < todayIst ? to : todayIst;
@@ -125,7 +150,11 @@ export async function GET(request: NextRequest) {
             await syncWeeklyOffAttendance({
               startDate: from,
               endDate: rangeEnd,
-              ...(userId ? { userIds: [userId] } : {}),
+              ...(userId
+                ? { userIds: [userId] }
+                : companyUserIds
+                  ? { userIds: companyUserIds }
+                  : {}),
             });
           }
         }

@@ -5,6 +5,7 @@ import WeeklyOffPolicy, { WeekDay } from "@/models/WeeklyOffPolicy";
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
 import Auth from "@/models/Auth";
+import { applyCompanyScope, resolveWriteCompanyId } from "@/lib/tenant";
 import {
   syncWeeklyOffAttendance,
   getIstTodayDateString,
@@ -34,7 +35,11 @@ export async function GET(req: NextRequest) {
     const teamId = searchParams.get("teamId");
     const employeeId = searchParams.get("employeeId");
 
-    const query: any = { isActive: true };
+    const query: any = applyCompanyScope(
+      { isActive: true },
+      user,
+      searchParams.get("companyId")
+    );
     if (scope && VALID_SCOPES.includes(scope as any)) {
       query.scope = scope;
     }
@@ -72,7 +77,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
 
-    if (!["admin", "hr"].includes(user.role)) {
+    if (!["super-admin", "admin", "hr"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Admin or HR access required" },
         { status: 403 }
@@ -137,9 +142,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const writeCompanyId = resolveWriteCompanyId(user, body.companyId);
+
     const payload = {
       name: name.trim(),
       scope,
+      companyId: writeCompanyId,
       teamId: scope === "team" && teamId ? new mongoose.Types.ObjectId(teamId) : null,
       employeeId: scope === "employee" && employeeId ? new mongoose.Types.ObjectId(employeeId) : null,
       days,
@@ -228,7 +236,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
 
-    if (!["admin", "hr"].includes(user.role)) {
+    if (!["super-admin", "admin", "hr"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Admin or HR access required" },
         { status: 403 }

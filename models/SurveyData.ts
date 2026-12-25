@@ -125,6 +125,13 @@ const surveyDataSchema = new mongoose.Schema(
       index: true,
     },
 
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+      index: true,
+    },
+
     panelCode: {
       type: String,
       trim: true,

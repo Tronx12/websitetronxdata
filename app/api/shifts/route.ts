@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!["admin", "hr"].includes(user.role)) {
+    if (!["super-admin", "admin", "hr"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Admin or HR access required" },
         { status: 403 }
@@ -152,7 +152,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    if (!["admin", "hr"].includes(user.role)) {
+    if (!["super-admin", "admin", "hr"].includes(user.role)) {
       return NextResponse.json(
         { success: false, message: "Admin or HR access required" },
         { status: 403 }

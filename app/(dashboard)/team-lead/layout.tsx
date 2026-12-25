@@ -37,8 +37,8 @@ export default async function TeamLeadLayout({
     redirect("/login");
   }
 
-  // Only team-lead and admin roles are authorized
-  if (user.role !== "team-lead" && user.role !== "admin") {
+  // Only team-lead, admin, and super-admin roles are authorized
+  if (user.role !== "team-lead" && user.role !== "admin" && user.role !== "super-admin") {
     redirect(ROLE_REDIRECT[user.role] ?? "/unauthorized");
   }
 

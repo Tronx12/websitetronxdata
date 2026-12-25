@@ -303,6 +303,7 @@ function normalizeRole(role: unknown): string {
 const TEAM_LEAD_ROLES = new Set(["teamlead"]);
 
 const FULL_ACCESS_ROLES = new Set([
+  "superadmin",
   "admin",
   "hr",
   "seniorteamlead",

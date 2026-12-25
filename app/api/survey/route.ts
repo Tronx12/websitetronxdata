@@ -25,6 +25,7 @@ import { createAuditLog } from "@/lib/auditLog";
 import { normalizeSurveyWithGroq } from "@/lib/groqSurveyNormalizer";
 
 import { buildSurveySearchClause } from "@/lib/surveySearch";
+import { applyCompanyScope, resolveWriteCompanyId } from "@/lib/tenant";
 
 
 
@@ -979,7 +980,13 @@ export async function POST(req: NextRequest) {
 
 
 
-    const docs = await SurveyData.insertMany(documents);
+    const writeCompanyId = resolveWriteCompanyId(currentUser);
+    const docsWithCompany = documents.map((doc: any) => ({
+      ...doc,
+      companyId: doc.companyId || writeCompanyId,
+    }));
+
+    const docs = await SurveyData.insertMany(docsWithCompany);
 
 
 
@@ -1468,6 +1475,7 @@ const limit =
 
 
     const filter: any = {};
+    applyCompanyScope(filter, currentUser, req.nextUrl.searchParams.get("companyId"));
 
     // ============================================================
     // SELECTED CALENDAR DAY
@@ -2387,6 +2395,7 @@ export async function DELETE(req: NextRequest) {
 
     const role = normalizeRole(currentUser.role);
     const canDeleteAny =
+      role === "superadmin" ||
       role === "admin" ||
       role === "hr" ||
       role === "seniorteamlead";

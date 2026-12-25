@@ -4,7 +4,10 @@ import crypto from "crypto";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
+import Company from "@/models/Company";
 import { createAuditLog } from "@/lib/auditLog";
+import { getCurrentUser } from "@/lib/getuser";
+import { resolveWriteCompanyId, isSuperAdmin } from "@/lib/tenant";
 // import { sendVerificationEmail } from "@/lib/mail";
 
 export async function POST(req: NextRequest) {
@@ -21,7 +24,24 @@ export async function POST(req: NextRequest) {
       role,
       workingShift,
       isActive,
+      companyId: bodyCompanyId,
     } = body;
+
+    const actingUser = await getCurrentUser().catch(() => null);
+    let resolvedCompanyId = actingUser
+      ? resolveWriteCompanyId(actingUser, bodyCompanyId)
+      : null;
+
+    if (!resolvedCompanyId && bodyCompanyId && (!actingUser || isSuperAdmin(actingUser))) {
+      const companyDoc = await Company.findById(bodyCompanyId).select("_id").lean();
+      if (companyDoc) resolvedCompanyId = companyDoc._id as any;
+    }
+
+    // Prevent non-super-admin from creating super-admin users
+    const safeRole =
+      role === "super-admin" && !isSuperAdmin(actingUser)
+        ? "survey-tester"
+        : role || "survey-tester";
 
     // ============================================
     // VALIDATE INPUT
@@ -162,7 +182,8 @@ export async function POST(req: NextRequest) {
       employeeId: employeeId?.trim() || undefined,
       phoneNumber: phoneNumber?.trim() || undefined,
       password: hashedPassword,
-      role: role || "survey-tester",
+      role: safeRole,
+      companyId: safeRole === "super-admin" ? null : resolvedCompanyId,
       workingShift: workingShift || "day",
       isActive: isActive !== undefined ? isActive : false,
       isEmailVerified: false,

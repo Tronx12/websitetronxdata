@@ -5,6 +5,7 @@ import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
+import { canAccessCompany } from "@/lib/tenant";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -21,7 +22,7 @@ export async function POST(_req: Request, { params }: Params) {
       );
     }
 
-    if (currentUser.role !== "admin") {
+    if (currentUser.role !== "admin" && currentUser.role !== "super-admin") {
       return NextResponse.json(
         { success: false, message: "Only admin can restore users" },
         { status: 403 }
@@ -45,6 +46,13 @@ export async function POST(_req: Request, { params }: Params) {
       return NextResponse.json(
         { success: false, message: "Deleted user not found" },
         { status: 404 }
+      );
+    }
+
+    if (!canAccessCompany(currentUser, user.companyId)) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: user belongs to a different company" },
+        { status: 403 }
       );
     }
 

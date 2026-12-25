@@ -192,6 +192,7 @@ import { jwtVerify } from "jose";
 export const config = {
   matcher: [
     // Dashboard page routes
+    "/super-admin/:path*",
     "/admin/:path*",
     "/hr/:path*",
     "/team-lead/:path*",
@@ -200,6 +201,7 @@ export const config = {
     "/survey-tester/:path*",
 
     // Protected API routes (everything except /api/auth/*)
+    "/api/companies/:path*",
     "/api/attendence/:path*", // check spelling matches your folder name
     "/api/audit-logs/:path*",
     "/api/cron/:path*",
@@ -261,13 +263,16 @@ type UserRole =
   | "senior-teamlead"
   | "data-quality-analyst"
   | "hr"
-  | "admin";
+  | "admin"
+  | "super-admin";
 
 /** Exact section match: "/hr" matches "/hr" and "/hr/x", not "/hrx". */
 const inSection = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(base + "/");
 
 function isRouteAllowedForRole(pathname: string, role: UserRole): boolean {
+  if (role === "super-admin") return true;
+  if (inSection(pathname, "/super-admin")) return false;
   if (role === "admin") return true;
 
   if (inSection(pathname, "/admin")) return false;
