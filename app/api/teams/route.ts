@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/config/db";
 import Team from "@/models/Team";
 import Auth from "@/models/Auth";
+import "@/models/Company";
 import { getCurrentUser } from "@/lib/getuser";
 import { createAuditLog } from "@/lib/auditLog";
 import { applyCompanyScope, resolveWriteCompanyId } from "@/lib/tenant";

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
+import "@/models/Company";
 import { getCurrentUser } from "@/lib/getuser";
 import { applyCompanyScope } from "@/lib/tenant";
 

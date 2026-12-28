@@ -57,6 +57,8 @@ interface SidebarProps {
   role: UserRole;
   email: string;
   name?: string;
+  companyName?: string;
+  companyLogo?: string;
   isCollapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
 }
@@ -126,6 +128,8 @@ export function Sidebar({
   role,
   email,
   name,
+  companyName,
+  companyLogo,
   isCollapsed,
   onCollapsedChange,
 }: SidebarProps) {
@@ -303,8 +307,12 @@ export function Sidebar({
 
         <div className="flex items-center justify-between h-16 px-3 border-b border-gray-700 flex-shrink-0">
           {!isCollapsed && (
-            <a className="brand " href="#top" aria-label="Tronx home">
-              <img src="/2.svg" alt="Tronx" className="bg-white rounded-lg w-36 h-12 flex items-center" />
+            <a className="brand " href="#top" aria-label={companyName || "Tronx home"}>
+              <img
+                src={companyLogo || "/2.svg"}
+                alt={companyName || "Tronx"}
+                className="bg-white rounded-lg w-36 h-12 object-contain px-2 py-1"
+              />
             </a>
           )}
 

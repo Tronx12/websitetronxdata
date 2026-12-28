@@ -1,7 +1,7 @@
 // app/(auth)/register/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthShell from "@/components/auth/AuthShell";
@@ -9,9 +9,17 @@ import FormField from "@/components/auth/FormField";
 import AuthButton from "@/components/auth/AuthButton";
 import { authApi } from "@/lib/auth-client";
 
+interface PublicCompany {
+  _id: string;
+  name: string;
+  code: string;
+  logo?: string | null;
+}
+
 export default function RegisterPage() {
   const router = useRouter();
 
+  const [companies, setCompanies] = useState<PublicCompany[]>([]);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -19,9 +27,29 @@ export default function RegisterPage() {
     phoneNumber: "",
     password: "",
     workingShift: "day" as "day" | "night",
+    companyId: "",
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/companies/public", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((json) => {
+        if (!mounted) return;
+        if (json?.success && Array.isArray(json.data)) {
+          setCompanies(json.data);
+          if (json.data.length === 1) {
+            setForm((prev) => ({ ...prev, companyId: json.data[0]._id }));
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -40,9 +68,15 @@ export default function RegisterPage() {
     const phoneNumber = form.phoneNumber.trim() || undefined;
     const password = form.password;
     const workingShift = form.workingShift;
+    const companyId = form.companyId || undefined;
 
     if (!name || !email || !password) {
       setError("Name, email and password are required");
+      return;
+    }
+
+    if (companies.length > 0 && !companyId) {
+      setError("Please select your company");
       return;
     }
 
@@ -62,6 +96,7 @@ export default function RegisterPage() {
         phoneNumber,
         password,
         workingShift,
+        companyId,
       });
 
       router.push(
@@ -90,6 +125,28 @@ export default function RegisterPage() {
           required
           disabled={loading}
         />
+
+        <div className="form-field">
+          <label htmlFor="companyId" className="form-label">
+            Company <span aria-hidden="true">*</span>
+          </label>
+          <select
+            id="companyId"
+            name="companyId"
+            value={form.companyId}
+            onChange={handleChange}
+            disabled={loading}
+            className="form-input"
+            required={companies.length > 0}
+          >
+            <option value="">Select company</option>
+            {companies.map((company) => (
+              <option key={company._id} value={company._id}>
+                {company.name} ({company.code})
+              </option>
+            ))}
+          </select>
+        </div>
 
         <FormField
           label="Employee ID (optional)"

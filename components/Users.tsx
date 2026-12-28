@@ -131,8 +131,9 @@ export default function AdminUsersPage({
   const [formData, setFormData] = useState<Partial<UserData & { password?: string; companyId?: string }>>({});
   const [saving, setSaving] = useState(false);
 
-  // Super Admin company selection
+  // Company selection (Super Admin & Admin)
   const [isSuperAdminUser, setIsSuperAdminUser] = useState(false);
+  const [canSelectCompany, setCanSelectCompany] = useState(false);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [activeCompanyId, setActiveCompanyId] = useState<string>("");
 
@@ -141,23 +142,40 @@ export default function AdminUsersPage({
       try {
         const meRes = await fetch("/api/auth/me", { cache: "no-store" });
         const meJson = await meRes.json();
-        if (meRes.ok && meJson?.data?.role === "super-admin") {
-          setIsSuperAdminUser(true);
+        const role = meJson?.data?.role;
+        if (meRes.ok && (role === "super-admin" || role === "admin")) {
+          const isSuper = role === "super-admin";
+          setIsSuperAdminUser(isSuper);
+          setCanSelectCompany(true);
+
           const [compRes, activeRes] = await Promise.all([
             fetch("/api/companies", { cache: "no-store" }),
-            fetch("/api/companies/active", { cache: "no-store" }),
+            isSuper
+              ? fetch("/api/companies/active", { cache: "no-store" })
+              : Promise.resolve(null),
           ]);
           const compJson = await compRes.json();
-          const activeJson = await activeRes.json();
           if (compRes.ok && Array.isArray(compJson?.data)) {
             setCompanies(compJson.data);
+            if (!isSuper && compJson.data.length === 1) {
+              setActiveCompanyId(String(compJson.data[0]._id));
+            }
           }
-          if (
-            activeRes.ok &&
-            activeJson?.activeCompanyId &&
-            activeJson.activeCompanyId !== "all"
-          ) {
-            setActiveCompanyId(String(activeJson.activeCompanyId));
+          if (activeRes) {
+            const activeJson = await activeRes.json();
+            if (
+              activeRes.ok &&
+              activeJson?.activeCompanyId &&
+              activeJson.activeCompanyId !== "all"
+            ) {
+              setActiveCompanyId(String(activeJson.activeCompanyId));
+            }
+          } else if (meJson?.data?.companyId) {
+            const cid =
+              typeof meJson.data.companyId === "object"
+                ? meJson.data.companyId._id
+                : meJson.data.companyId;
+            if (cid) setActiveCompanyId(String(cid));
           }
         }
       } catch {
@@ -270,7 +288,7 @@ export default function AdminUsersPage({
       role: "survey-tester",
       workingShift: "day",
       employeeId: "",
-      companyId: isSuperAdminUser ? activeCompanyId : undefined,
+      companyId: canSelectCompany ? activeCompanyId : undefined,
       isActive: true,
     });
     setIsAddModalOpen(true);
@@ -876,8 +894,8 @@ export default function AdminUsersPage({
           />
         </div>
 
-        {/* Company (Super Admin only) */}
-        {isSuperAdminUser && (
+        {/* Company (Super Admin & Admin) */}
+        {canSelectCompany && (
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
               Company <span className="text-red-500">*</span>
@@ -887,7 +905,8 @@ export default function AdminUsersPage({
               value={(formData.companyId as string) || ""}
               onChange={handleFormChange}
               required
-              className="w-full px-3.5 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all shadow-sm"
+              disabled={!isSuperAdminUser && companies.length <= 1}
+              className="w-full px-3.5 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all shadow-sm disabled:opacity-75"
             >
               <option value="">Select Company</option>
               {companies.map((c) => (

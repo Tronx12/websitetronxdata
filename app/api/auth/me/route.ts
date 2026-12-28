@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
+import "@/models/Company";
 import {
   createAccessToken,
   createRefreshToken,
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
 
     const user = await Auth.findById(userId)
       .select("-password")
-      .populate("companyId", "name code slug parentCompanyId isActive");
+      .populate("companyId", "name code slug logo parentCompanyId isActive");
 
     if (!user) {
       return NextResponse.json(

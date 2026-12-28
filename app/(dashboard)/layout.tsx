@@ -14,7 +14,13 @@ export default async function DashboardLayout({
   }
 
   return (
-    <DashboardShell role={user.role} email={user.email} name={user.name || ""}>
+    <DashboardShell
+      role={user.role}
+      email={user.email}
+      name={user.name || ""}
+      companyName={user.companyName || ""}
+      companyLogo={user.companyLogo || ""}
+    >
       {children}
     </DashboardShell>
   );

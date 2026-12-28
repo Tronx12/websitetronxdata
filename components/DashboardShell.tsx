@@ -10,11 +10,20 @@ interface DashboardShellProps {
   role: UserRole;
   email: string;
   name?: string;
+  companyName?: string;
+  companyLogo?: string;
 
   children: React.ReactNode;
 }
 
-export function DashboardShell({ role, email,name, children }: DashboardShellProps) {
+export function DashboardShell({
+  role,
+  email,
+  name,
+  companyName,
+  companyLogo,
+  children,
+}: DashboardShellProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -34,6 +43,8 @@ export function DashboardShell({ role, email,name, children }: DashboardShellPro
         role={role}
         email={email}
         name={name}
+        companyName={companyName}
+        companyLogo={companyLogo}
         isCollapsed={isCollapsed}
         onCollapsedChange={setIsCollapsed}
       />

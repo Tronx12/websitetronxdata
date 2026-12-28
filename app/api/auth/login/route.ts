@@ -494,10 +494,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Block login for non-super-admin users if their company is deactivated
-    let companyInfo: { _id: string; name: string; code: string } | null = null;
+    let companyInfo: { _id: string; name: string; code: string; logo?: string | null } | null = null;
     if (user.role !== "super-admin" && user.companyId) {
       const companyDoc: any = await Company.findById(user.companyId)
-        .select("_id name code isActive")
+        .select("_id name code logo isActive")
         .lean();
       if (!companyDoc || companyDoc.isActive === false) {
         return NextResponse.json(
@@ -512,6 +512,7 @@ export async function POST(req: NextRequest) {
         _id: companyDoc._id.toString(),
         name: companyDoc.name,
         code: companyDoc.code,
+        logo: companyDoc.logo || null,
       };
     }
 

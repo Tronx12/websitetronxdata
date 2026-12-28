@@ -327,6 +327,11 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isApiRoute = pathname.startsWith("/api/");
 
+  // Allow public company list for registration / login branding
+  if (pathname === "/api/companies/public") {
+    return NextResponse.next();
+  }
+
   // 1. Read token
   const token = req.cookies.get("access_token")?.value;
   if (!token) {

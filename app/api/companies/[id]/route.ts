@@ -98,6 +98,12 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     if (typeof body.address === "string") {
       updates.address = body.address.trim() || null;
     }
+    if (body.logo !== undefined) {
+      updates.logo =
+        typeof body.logo === "string" && body.logo.trim()
+          ? body.logo.trim()
+          : null;
+    }
     if (typeof body.isActive === "boolean") {
       updates.isActive = body.isActive;
     }

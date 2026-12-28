@@ -88,6 +88,7 @@ export const authApi = {
     phoneNumber?: string;
     password: string;
     workingShift?: "day" | "night";
+    companyId?: string;
   }) =>
     api("/api/auth/register", {
       method: "POST",

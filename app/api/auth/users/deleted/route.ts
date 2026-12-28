@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
+import "@/models/Company";
 import SurveyData from "@/models/SurveyData";
 import Attendance from "@/models/Attendance";
 import { getCurrentUser } from "@/lib/getuser";

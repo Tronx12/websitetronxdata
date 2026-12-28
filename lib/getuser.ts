@@ -224,6 +224,7 @@ import { verifyAccessToken } from "./auth";
 
 import { connectDB } from "@/config/db";
 import Auth from "@/models/Auth";
+import Company from "@/models/Company";
 
 /**
  * Returns the logged-in user, or null.
@@ -242,6 +243,9 @@ export async function getCurrentUser(): Promise<{
   email: string;
   name?: string;
   companyId?: string | null;
+  companyName?: string | null;
+  companyCode?: string | null;
+  companyLogo?: string | null;
   activeCompanyId?: string | null;
 } | null> {
   const cookieStore = await cookies();
@@ -277,12 +281,38 @@ export async function getCurrentUser(): Promise<{
         ? rawActiveCompany
         : null;
 
+    const brandCompanyId =
+      user.role === "super-admin"
+        ? activeCompanyId
+        : user.companyId
+          ? user.companyId.toString()
+          : null;
+
+    let companyName: string | null = null;
+    let companyCode: string | null = null;
+    let companyLogo: string | null = null;
+
+    if (brandCompanyId) {
+      const comp: any = await Company.findById(brandCompanyId)
+        .select("name code logo")
+        .lean()
+        .catch(() => null);
+      if (comp) {
+        companyName = comp.name || null;
+        companyCode = comp.code || null;
+        companyLogo = comp.logo || null;
+      }
+    }
+
     return {
       userId: user._id.toString(),
       role: user.role as UserRole,
       email: user.email,
       name: user.name,
       companyId: user.companyId ? user.companyId.toString() : null,
+      companyName,
+      companyCode,
+      companyLogo,
       activeCompanyId,
     };
   } catch {
